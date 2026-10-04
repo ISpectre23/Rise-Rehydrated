@@ -59,13 +59,35 @@ return function(cfg,status,fail)
     end
     local fallback_tone
     local tone_component=method(td("snow.SnowPostEffectParam.PostEffectBase`1<via.render.ToneMapping>"),"getComponent")
+    local function wanted()
+        return api.sharpness and cfg.enabled and cfg.custom_sharpness and not cfg.disable_tonemapping
+    end
     function api.observe(tone)
+        if not wanted() then fallback_tone=nil;return end
         if tone and tone_component then guarded("Observe tone",function() fallback_tone=tone_component:call(tone) end) end
     end
     local function component(go,runtime_type)
         if go and runtime_type then return go:call("getComponent(System.Type)",runtime_type) end
     end
     function api.tick()
+        if not wanted() then
+            fallback_tone=nil
+            local pending=false
+            for _,c in ipairs(controls) do
+                -- Failed restorations retain the object and baseline for retry.
+                guarded("Restore "..c.key,function() restore(c) end)
+                if c.before~=nil then pending=true end
+                status[c.key.."_input"],status[c.key.."_actual"]=nil,nil
+                status[c.key.."_baseline"]=c.before
+            end
+            -- Keep both bindings consistent until every pending restore ends.
+            if not pending then
+                for _,c in ipairs(controls) do c.object=nil end
+                objects={}
+            end
+            status.native_route,status.native_tone=nil,nil
+            return
+        end
         if not tone_rt then return end
         local tone,render_config
         guarded("Discover camera effects",function()

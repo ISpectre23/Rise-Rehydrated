@@ -33,12 +33,11 @@ return function(cfg,status,fail)
         sdk.hook(calc,function(args)
             local storage=thread.get_hook_storage()
             storage[key]=nil
-            if stopped then return end
+            if stopped or not cfg.enabled or not cfg[option] then return end
             local ok,err=pcall(function()
                 local object=sdk.to_managed_object(args[2])
                 if not object or object:get_type_definition():get_full_name()~=type_name then return end
                 status[prefix.."_calls"]=status[prefix.."_calls"]+1
-                if not cfg.enabled or not cfg[option] then return end
                 local frame={object=object,saved={}}
                 storage[key]=frame
                 for i,descriptor in ipairs(descriptors) do
