@@ -1,5 +1,30 @@
 # Rise Rehydrated changelog
 
+## 1.2.0 — 2026-11-02
+
+Changes since the public 1.1.0 release.
+
+- Added Custom LUT support.
+- Added Environment Profiles: exposure and fog for each map, area and time of day, with smooth transitions.
+- Added Camera controls: field of view and camera distance, with per-situation overrides.
+- Added Hunter, Buddy and NPC proximity fade controls.
+- Added Shadow tweaks for sharper shadows near the camera.
+- Added SD Shadows and HD Shadows presets.
+- Added Disable prebaked scenery shadows.
+- Added 3072 and 3584 shadow resolutions.
+- Custom exposure and shadow resolution now pause during the title screen and cutscenes.
+- Retuned Vanilla+ and Realistic presets. Realistic now adapts to each map and time of day.
+- Settings moved to reframework/data/RiseRehydrated/ and are imported automatically from 1.1.0.
+- Clearer UI descriptions and a new title font.
+- Removed the Additional LUT slot.
+- A shit ton of performance and reliability improvements, and far less garbage every frame.
+
+### Updating from 1.1.0
+
+Close the game and extract the full 1.2.0 ZIP into the Monster Hunter Rise folder, replacing the mod files. Your settings, custom presets and LUT catalog are imported automatically the first time you launch the game. The old files are kept. Select Vanilla+ or Realistic [WIP] again to get the retuned looks.
+
+Older helper Lua files inside `reframework/autorun/RiseRehydrated/` are no longer loaded and do not need to be deleted. Keep only one `RiseRehydrated.lua` entry script directly in `autorun`; do not leave renamed backup copies there.
+
 ## 1.1.0 — 2026-10-03
 
 Changes since the public 1.0.0 release.

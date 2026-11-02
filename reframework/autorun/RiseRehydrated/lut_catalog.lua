@@ -1,7 +1,7 @@
--- Discovered texture paths are history; preset choices live in settings.lua.
+-- Catalog history -----------------------------------------------------------
 return function(fail)
     local settings=require("RiseRehydrated/settings")
-    local FILE="RiseRehydrated_LUTCatalog.json"
+    local FILE="RiseRehydrated/lut_catalog.json"
     local MAX=512
     local api={available=true,error=nil}
     local entries,dirty,frames,cached={},false,0,nil
@@ -27,7 +27,7 @@ return function(fail)
     local function clean(input)
         local out,total={},0
         if type(input)~="table" then return out end
-        -- Sorting makes truncation deterministic for an oversized file.
+        -- Sort paths so the size limit keeps the same entries on every load.
         local keys={}
         for path in pairs(input) do if type(path)=="string" then keys[#keys+1]=path end end
         table.sort(keys)
@@ -45,8 +45,11 @@ return function(fail)
         end
         return out
     end
-    local ok,loaded=pcall(json.load_file,FILE)
-    if ok then entries=clean(loaded) else fail("Load LUT catalog",loaded);api.error="Could not load the LUT catalog." end
+    entries=require("RiseRehydrated/persistence").load("catalog",clean,function(key,err)
+        fail(key,err);api.error="The LUT catalog could not be loaded or saved. Check the REFramework log."
+    end)
+
+    -- Discovery and persistence ---------------------------------------------
     function api.observe(key,raw)
         local path=settings.lut_path(raw)
         if not path or not settings.lut_slot_key(key) then return end
@@ -81,6 +84,7 @@ return function(fail)
         end
         dirty=false;frames=0;api.error=nil;return true
     end
+    -- Batch observations so the scene hook does not write to disk.
     function api.tick()
         if dirty then frames=frames+1;if frames>=120 then frames=0;api.save() end end
     end

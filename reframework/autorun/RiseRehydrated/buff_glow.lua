@@ -1,10 +1,13 @@
--- Resolve status sources only when a color is submitted. Never skip game calls.
--- Thread/depth scopes protect weapon submissions; cached color copies are immutable.
+-- Status filtering and bindings ---------------------------------------------
+local managed=require("RiseRehydrated/managed")
+local get_address,get_type=managed.get_address,managed.get_type_definition
 return function(cfg,status,fail)
     local api={hunter=false,buddy=false}
     local info={hunter_updates=0,buddy_updates=0,hunter_overrides=0,buddy_overrides=0,color_copies=0,cache_hits=0}
     status.buff_glow=info
     local stopped=false
+    local job
+    function api.tick() end
     local scopes,scope_count={},0
     function api.reset()
         stopped=true
@@ -17,7 +20,7 @@ return function(cfg,status,fail)
     local function td(name) return sdk.find_type_definition(name) end
     local function method(t,name) return t and t:get_method(name) end
     local function field(t,name) return t and t:get_field(name) end
-    local function typed(object,t) return object and t and object:get_type_definition():is_a(t) end
+    local function typed(object,t) return object and t and get_type(object):is_a(t) end
     local function finite(value) return type(value)=="number" and value==value and math.abs(value)<math.huge end
     local function problem(key,err) info.error=tostring(err);fail(key,err) end
     local function selected(category)
@@ -33,13 +36,14 @@ return function(cfg,status,fail)
     local fx,fy,fz,fw=field(color_type,"x"),field(color_type,"y"),field(color_type,"z"),field(color_type,"w")
     if not fx or not fy or not fz or not fw then return api end
     local function read_color(value)
-        -- REField handles both boxed SystemArray elements and unboxed hook arguments.
-        -- Passing the managed element directly preserves the correct field offsets.
+        -- Use REField so field offsets stay correct for array elements and hook arguments.
         return fx:get_data(value),fy:get_data(value),fz:get_data(value),fw:get_data(value)
     end
     local base=td("snow.player.PlayerBase")
     local master,servant=method(base,"isMasterPlayer"),method(base,"isServant")
-    local function install(family,effect_name,owner_name,ctrl_name)
+
+    -- Scoped effect hooks ---------------------------------------------------
+    local function prepare(family,effect_name,owner_name,ctrl_name)
         local effect,owner,ctrl=td(effect_name),td(owner_name),td(ctrl_name)
         local update=method(effect,"lateUpdateQuest("..owner_name..")")
         local submit=method(ctrl,"setBodyPowerUpEffect(via.Float4)")
@@ -57,47 +61,45 @@ return function(cfg,status,fail)
         if not update or not submit or not displayed or not palette or not data_field
             or (family=="hunter" and (not ctrl_field or not master or not servant))
             or (family=="buddy" and (not get_ctrl or not variation or not common)) then return false end
-        local armed=false
-        local key="rise_rehydrated_status_"..family
-        sdk.hook(update,function(args)
-            local active=armed and enabled(family)
-            if not active and scope_count==0 then return end
-            local id=thread.get_id()
-            local pool=scopes[id]
-            if not pool then pool={depth=0,frames={},colors={}};scopes[id]=pool end
-            pool.depth=pool.depth+1;scope_count=scope_count+1
-            local context=pool.frames[pool.depth]
-            if not context then context={};pool.frames[pool.depth]=context end
-            -- An unselected nested family still masks the enclosing actor.
-            context.pool,context.family,context.active=pool,family,active
-            context.state_arg,context.actor_arg=args[2],args[3]
-            thread.get_hook_storage()[key]=context
-            if active then info[family.."_updates"]=info[family.."_updates"]+1 end
-        end,function(retval)
-            if scope_count==0 then return retval end
-            local context=thread.get_hook_storage()[key]
-            if context then
-                local pool=context.pool
-                pool.depth=pool.depth-1;scope_count=scope_count-1
-                context.state_arg,context.actor_arg,context.state,context.actor=nil,nil,nil,nil
-                context.controller,context.category,context.colors=nil,nil,nil
-                context.active=false
-            end
-            return retval
-        end)
-        sdk.hook(submit,function(args)
-            if not armed or not enabled(family) then return end
-            local pool=scopes[thread.get_id()]
-            local context=pool and pool.frames[pool.depth]
-            if not context or not context.active or context.family~=family then return end
-            local ok,err=pcall(function()
+        return function(registration)
+            local armed,confirmed,submitted=false,false,false
+            local key="rise_rehydrated_status_"..family
+            local color_key=key.."_color"
+            sdk.hook(update,function(args)
+                if not confirmed then confirmed=registration.observe(false);if not confirmed then return end end
+                local active=armed and enabled(family)
+                if not active and scope_count==0 then return end
+                local id=thread.get_id()
+                local pool=scopes[id]
+                if not pool then pool={depth=0,frames={},colors={}};scopes[id]=pool end
+                pool.depth=pool.depth+1;scope_count=scope_count+1
+                local context=pool.frames[pool.depth]
+                if not context then context={};pool.frames[pool.depth]=context end
+                -- Even when this category is off, nested calls must not use the outer actor's scope.
+                context.pool,context.family,context.active=pool,family,active
+                context.state_arg,context.actor_arg=args[2],args[3]
+                thread.get_hook_storage()[key]=context
+                if active then info[family.."_updates"]=info[family.."_updates"]+1 end
+            end,function(retval)
+                if scope_count==0 then return retval end
+                local context=thread.get_hook_storage()[key]
+                if context then
+                    local pool=context.pool
+                    pool.depth=pool.depth-1;scope_count=scope_count-1
+                    context.state_arg,context.actor_arg,context.state,context.actor=nil,nil,nil,nil
+                    context.controller,context.category,context.colors=nil,nil,nil
+                    context.active=false
+                end
+                return retval
+            end)
+            local function apply_color(args,pool,context)
                 if context.state==nil then
                     local state=sdk.to_managed_object(context.state_arg)
                     context.state=typed(state,effect) and state or false
                 end
                 if not context.state then return end
                 local index=displayed:get_data(context.state)
-                -- Attack=0, Defence=1. Test before resolving actor/palette or copying.
+                -- Attack=0, Defence=1; reject other effects before resolving the actor.
                 if index~=0 and index~=1 then return end
                 if context.actor==nil then
                     local actor=sdk.to_managed_object(context.actor_arg)
@@ -106,7 +108,7 @@ return function(cfg,status,fail)
                     local controller
                     if family=="hunter" then controller=ctrl_field:get_data(actor) else controller=get_ctrl:call(actor) end
                     if not typed(controller,ctrl) then return end
-                    context.controller=controller:get_address()
+                    context.controller=get_address(controller)
                     if family=="hunter" then
                         local follower,is_self=servant:call(actor),master:call(actor)
                         if type(follower)~="boolean" or type(is_self)~="boolean" then return end
@@ -138,6 +140,7 @@ return function(cfg,status,fail)
                 if x~=sx or y~=sy or z~=sz or w~=sw then return end
                 local cache=pool.colors[family]
                 if not cache then cache={};pool.colors[family]=cache end
+                -- Never mutate cached value types; a nested call may still use them.
                 local copy=cache[index]
                 if copy and copy.x==x and copy.y==y and copy.z==z and copy.w==w and copy.factor==factor then
                     info.cache_hits=info.cache_hits+1
@@ -150,22 +153,51 @@ return function(cfg,status,fail)
                     copy={value=color,pointer=pointer,x=x,y=y,z=z,w=w,factor=factor}
                     cache[index]=copy;info.color_copies=info.color_copies+1
                 end
-                -- Copies never mutate after caching; recursion cannot corrupt a pending call.
-                thread.get_hook_storage()[key.."_color"]=copy.value
+                -- Keep the value type alive until the hooked call returns, even if the cache resets.
+                thread.get_hook_storage()[color_key]=copy.value
                 args[3]=copy.pointer
                 info[family.."_overrides"]=info[family.."_overrides"]+1
-            end)
-            if not ok then problem("Submit status buff "..family,err) end
-        end,function(retval) return retval end) -- Hook storage releases the argument automatically.
-        armed=true
-        return true
+            end
+            sdk.hook(submit,function(args)
+                if not submitted then submitted=registration.observe();if not submitted then return end end
+                if not armed or not enabled(family) then return end
+                local pool=scopes[thread.get_id()]
+                local context=pool and pool.frames[pool.depth]
+                if not context or not context.active or context.family~=family then return end
+                local ok,err=pcall(apply_color,args,pool,context)
+                if not ok then problem("Submit status buff "..family,err) end
+            end,function(retval) return retval end)
+            armed=true
+        end
     end
+    local prepared={}
     local function capability(...)
-        local ok,result=pcall(install,...)
+        local ok,result=pcall(prepare,...)
         if not ok then problem("Install status glow",result);return false end
-        return result
+        if type(result)=="function" then prepared[#prepared+1]={family=(...),register=result};return true end
+        return false
     end
     api.hunter=capability("hunter","snow.player.PlayerEffectControl","snow.player.PlayerQuestBase","snow.player.PlayerMaterialCtrl")
     api.buddy=capability("buddy","snow.otomo.OtomoEffectCtrl","snow.otomo.OtomoQuestBase","snow.otomo.OtomoMaterialCtrl")
+    if #prepared>0 then
+        -- Both update scopes are needed to isolate nested calls from unselected families.
+        job=require("RiseRehydrated/hooks")(function(registration)
+            local complete=0
+            for _,entry in ipairs(prepared) do
+                local ok,err=pcall(entry.register,registration)
+                if ok then complete=complete+1
+                else api[entry.family]=false;problem("Install status glow "..entry.family,err) end
+            end
+            if complete==0 then error("No status buff hooks could be registered") end
+        end,function(err)
+            api.hunter,api.buddy=false,false;problem("Install status glow",err)
+        end)
+        info.installation=job.info
+        function api.tick()
+            if job.info.state=="idle" then
+                job.request((api.hunter and enabled("hunter")) or (api.buddy and enabled("buddy")))
+            end
+        end
+    end
     return api
 end

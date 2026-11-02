@@ -1,16 +1,20 @@
--- Scale identified Blink_Intensity submissions, leaving the native cache intact.
--- Discovery is periodic; no per-object lateUpdate hook or duplicate material pass.
-return function(cfg,status,fail)
+-- Bindings and tracked objects ----------------------------------------------
+local managed=require("RiseRehydrated/managed")
+local get_address,get_type=managed.get_address,managed.get_type_definition
+return function(cfg,status,fail,clock)
     local api={available=false}
-    local info={updates=0,overrides=0,refreshes=0,scans=0,tracked=0}
+    local info={updates=0,overrides=0,refreshes=0,scans=0,tracked=0,pending=0}
     status.gather_glow=info
     local stopped=false
+    local job,installed
+    -- Strong Lua references keep borrowed controllers and groups alive.
     local records,groups,bypass={},{},{}
-    local frame,next_scan,scene_id,last_factor=0,0,nil,nil
+    local scene_id,last_factor,scan_requested
+    local scans=require("RiseRehydrated/interval")(2,clock)
     local function td(name) return sdk.find_type_definition(name) end
     local function method(t,name) return t and t:get_method(name) end
     local function field(t,name) return t and t:get_field(name) end
-    local function typed(object,t) return object and t and object:get_type_definition():is_a(t) end
+    local function typed(object,t) return object and t and get_type(object):is_a(t) end
     local function finite(value) return type(value)=="number" and value==value and math.abs(value)<math.huge end
     local function single(value) return string.unpack("f",string.pack("f",value))+0.0 end
     local function factor()
@@ -33,6 +37,7 @@ return function(cfg,status,fail)
     local scene_get=method(td("via.SceneManager"),"get_CurrentScene()")
     local find=method(td("via.Scene"),"findComponents(System.Type)")
     local rt=ctrl and ctrl:get_runtime_type()
+    local valid=method(td("via.Component"),"get_Valid()")
     local array_type=td("System.Array")
     local array_length=method(array_type,"get_Length()")
     local array_item=method(array_type,"GetValue(System.Int32)")
@@ -40,8 +45,7 @@ return function(cfg,status,fail)
         local live={}
         if not array then return live end
         if not typed(array,array_type) then error("Gathering inventory is not a managed array") end
-        -- Some Lua wrappers expose REManagedObject without SystemArray helpers.
-        -- Keep the fast helpers when present; use the verified game API otherwise.
+        -- Array wrappers may lack SystemArray helpers; fall back to the game API.
         local size
         if type(array.get_size)=="function" then size=array:get_size()
         elseif array_length then size=array_length:call(array)
@@ -59,15 +63,17 @@ return function(cfg,status,fail)
             local object
             if bulk then object=elements[i+1]
             else object=array_item:call(array,i) end
-            if typed(object,ctrl) then live[object:get_address()]=object end
+            if typed(object,ctrl) then live[get_address(object)]=object end
         end
         return live
     end
-    local function release(key,entry)
+
+    -- Material selection and restoration ------------------------------------
+    local function forget(key,entry)
         for _,group in ipairs(entry.groups) do
-            groups[group.address]=nil;group.object:release()
+            groups[group.address]=nil
         end
-        entry.object:release();records[key]=nil;info.tracked=info.tracked-1
+        records[key]=nil;info.tracked=info.tracked-1
     end
     -- SDK calls re-enter the hook. Suppress only this thread's manual refreshes.
     local function write(group,value)
@@ -83,9 +89,10 @@ return function(cfg,status,fail)
                 if group.last~=nil then write(group,group.before);group.last=nil end
             end
         end)
-        if ok then release(key,entry) else problem("Restore gathering glow",err) end
+        if ok then forget(key,entry) else problem("Restore gathering glow",err) end
         return ok
     end
+    -- Only track groups whose sole material control is Blink_Intensity.
     local function selected(object)
         local config=data:get_data(object)
         if not typed(config,setting) then return end
@@ -101,7 +108,7 @@ return function(cfg,status,fail)
             if not typed(object,group_type) then return end
             local size=params:get_data(object)
             if not finite(size) or size<0 or size>128 or size~=math.floor(size) then return end
-            local address=object:get_address()
+            local address=get_address(object)
             if unique[address] then return end
             unique[address]=true;found[#found+1]=object
         end
@@ -109,81 +116,130 @@ return function(cfg,status,fail)
     end
     local function same(entry,found)
         if not found or #entry.groups~=#found then return false end
-        for i,object in ipairs(found) do if entry.groups[i].address~=object:get_address() then return false end end
+        for i,object in ipairs(found) do if entry.groups[i].address~=get_address(object) then return false end end
         return true
     end
     local function refresh(entry,value)
         for _,group in ipairs(entry.groups) do
             local target=group.before and single(group.before*value)
             if target and target~=group.last and (group.last~=nil or target~=group.before) then
-                -- Keep ownership if a setter writes and then raises.
+                -- Record the target first in case the setter changes the value before throwing.
                 group.last=target;write(group,target)
             end
         end
         entry.factor=value
     end
+
+    -- Discovery and refresh -------------------------------------------------
+    local queue,head,tail={},1,0
+    local RECHECKS_PER_TICK=16
+    local function clear_queue()
+        for i=head,tail do queue[i]=nil end
+        head,tail=1,0;info.pending=0
+    end
+    local function process(key,object,value,address)
+        local found=selected(object)
+        local entry=records[key]
+        if entry and not same(entry,found) then
+            -- A rebound group no longer belongs to the original scalar control.
+            forget(key,entry);entry=nil
+        end
+        if not value then
+            if entry then restore(key,entry) end
+            return
+        end
+        if found and not entry then
+            local before=old:get_data(object)
+            local available=finite(before) and before>=0 and before<=1 and info.tracked<512
+            for _,object in ipairs(found) do if groups[get_address(object)] then available=false end end
+            if available then
+                entry={key=key,object=object,groups={},scene=address}
+                records[key]=entry;info.tracked=info.tracked+1
+                for _,object in ipairs(found) do
+                    local group={object=object,address=get_address(object),before=before}
+                    entry.groups[#entry.groups+1]=group;groups[group.address]=group
+                end
+            end
+        end
+        if entry and entry.factor~=value then
+            local changed,write_error=pcall(refresh,entry,value)
+            if not changed then restore(key,entry);problem("Refresh gathering glow",write_error) end
+        end
+    end
+    local function recheck(address)
+        local remaining=RECHECKS_PER_TICK
+        while head<=tail and remaining>0 do
+            local entry=queue[head];queue[head]=nil;head=head+1;remaining=remaining-1
+            info.pending=tail-head+1
+            if records[entry.key]==entry and entry.scene==address then
+                -- Scene snapshots age while queued; ask the component before reading its bindings.
+                local alive=valid:call(entry.object)
+                if type(alive)~="boolean" then error("Gathering component validity is not a boolean") end
+                if not alive then forget(entry.key,entry)
+                elseif not same(entry,selected(entry.object)) then
+                    forget(entry.key,entry)
+                    -- Rebind through a fresh inventory, never write render data from queued work.
+                    scan_requested=true
+                end
+            end
+        end
+        if head>tail then clear_queue() end
+    end
+    local function update(value)
+        local scene=scene_get:call(nil)
+        local address=scene and get_address(scene)
+        local immediate=scan_requested or address~=scene_id or value~=last_factor
+        if scans.due(immediate) then
+            clear_queue();scan_requested=false
+            -- Advance the deadline before discovery so a failure cannot scan every frame.
+            info.scans=info.scans+1;scene_id=address;last_factor=value
+            for key,entry in pairs(records) do if entry.scene~=address then forget(key,entry) end end
+            local live=inventory(scene and find:call(scene,rt))
+            for key,entry in pairs(records) do if not live[key] then forget(key,entry) end end
+            for key,object in pairs(live) do
+                local entry=records[key]
+                if not value then
+                    if entry then process(key,object,nil,address) end
+                elseif valid and not immediate and entry then
+                    tail=tail+1;queue[tail]=entry
+                else
+                    -- New controllers and explicit changes keep their immediate refresh.
+                    -- Without a validity getter, use only the current inventory.
+                    process(key,object,value,address)
+                end
+            end
+            info.pending=tail-head+1
+        end
+        if value and head<=tail then recheck(address) end
+    end
     function api.tick()
-        frame=frame+1
         if not api.available then return end
         local value=factor()
-        if not value and next(records)==nil then last_factor=nil;return end
-        local ok,err=pcall(function()
-            local scene=scene_get:call(nil)
-            local address=scene and scene:get_address()
-            if address==scene_id and value==last_factor and frame<next_scan then return end
-            -- Throttle failed inventories too; a changed option still retries immediately.
-            info.scans=info.scans+1;scene_id=address;next_scan=frame+120;last_factor=value
-            for key,entry in pairs(records) do if entry.scene~=address then release(key,entry) end end
-            local live=inventory(scene and find:call(scene,rt))
-            -- Prove liveness before touching retained rendering objects.
-            for key,entry in pairs(records) do
-                if not live[key] then release(key,entry)
-                elseif not value then
-                    if same(entry,selected(live[key])) then restore(key,entry)
-                    else release(key,entry) end
-                end
-            end
-            if not value then return end
-            for key,object in pairs(live) do
-                local found=selected(object)
-                local entry=records[key]
-                if entry and not same(entry,found) then
-                    -- A different binding may now control another material parameter.
-                    -- Do not write through that obsolete binding during cleanup.
-                    release(key,entry);entry=nil
-                end
-                if found and not entry then
-                    local before=old:get_data(object)
-                    local available=finite(before) and before>=0 and before<=1 and info.tracked<512
-                    for _,object in ipairs(found) do if groups[object:get_address()] then available=false end end
-                    if available then
-                        entry={object=object,groups={},scene=address}
-                        object:add_ref();records[key]=entry;info.tracked=info.tracked+1
-                        for _,object in ipairs(found) do
-                            local group={object=object,address=object:get_address(),before=before}
-                            object:add_ref();entry.groups[#entry.groups+1]=group;groups[group.address]=group
-                        end
-                    end
-                end
-                if entry and entry.factor~=value then
-                    local changed,write_error=pcall(function() refresh(entry,value) end)
-                    if not changed then restore(key,entry);problem("Refresh gathering glow",write_error) end
-                end
-            end
-        end)
-        if not ok then problem("Update gathering glow",err);next_scan=frame+120 end
+        if not installed then
+            if value==nil then return end
+            job.request(true);installed=job.ready()
+            if not installed then return end
+        end
+        if not value and next(records)==nil then
+            clear_queue();last_factor=nil;scans.reset();return
+        end
+        local ok,err=pcall(update,value)
+        if not ok then problem("Update gathering glow",err) end
     end
-    function api.reset() stopped=true;next_scan=0;api.tick() end
+    function api.reset() stopped=true;scan_requested=true;api.tick() end
     if not thread or not thread.get_id or not sdk.to_int64 or not sdk.to_float or not sdk.float_to_ptr
         or not start or not old or not data or not list or not num or not names or not name_count or not name_item
         or not count or not item or not set or not params or not scene_get or not scene_get:is_static()
         or not find or not rt or not array_type then return api end
-    local armed=false
-    local ok,err=pcall(function()
+
+    -- Submission hooks ------------------------------------------------------
+    local armed,confirmed,started=false,false,false
+    api.available=true
+    job=require("RiseRehydrated/hooks")(function(registration)
         sdk.hook(set,function(args)
+            if not confirmed then confirmed=registration.observe();if not confirmed then return end end
             if not armed or next(records)==nil then return end
-            -- An integer-address lookup identifies an already checked, retained group.
-            -- No object conversion, reflection or material enumeration on this path.
+            -- Reuse the validated group by address to avoid reflection in this hook.
             local group=groups[sdk.to_int64(args[2])]
             if not group or bypass[thread.get_id()] then return end
             local before=sdk.to_float(args[3])
@@ -196,10 +252,12 @@ return function(cfg,status,fail)
             group.last=target;info.overrides=info.overrides+1
         end,function(retval) return retval end)
         sdk.hook(start,function() end,function(retval)
-            if armed and factor() then next_scan=0 end
+            if not started then started=registration.observe(false) end
+            if started and armed and factor() then scan_requested=true end
             return retval
         end)
-    end)
-    if ok then api.available=true;armed=true else problem("Install gathering glow",err) end
+        armed=true
+    end,function(err) api.available=false;problem("Install gathering glow",err) end)
+    info.installation=job.info
     return api
 end
