@@ -1,6 +1,6 @@
 -- Settings and persistence --------------------------------------------------
 local NAME = "Rise Rehydrated"
-local VERSION = "1.2.0"
+local VERSION = "1.3.0-preview.12"
 local CONFIG = "RiseRehydrated/settings.json"
 local SETTINGS_SAVE_ERROR = "Settings could not be saved. Please check the REFramework log."
 local settings = require("RiseRehydrated/settings")
@@ -105,7 +105,7 @@ local camera={available=false,distance=false,contexts={},tick=function() end,res
 local camera_ok,camera_result=pcall(function() return require("RiseRehydrated/camera")(cfg,status,fail) end)
 if camera_ok then camera=camera_result else fail("Field of view module unavailable",camera_result) end
 
-local shadows={resolution=false,variance=false,tick=function() end,reset=function() end}
+local shadows={resolution=false,variance=false,tick=function() return cfg.preserve_cinematic_shadows end,reset=function() end}
 local shadows_ok,shadows_result=pcall(function() return require("RiseRehydrated/shadows")(cfg,status,fail,scene_protection.gameplay_allowed) end)
 if shadows_ok then shadows=shadows_result else fail("Shadow controls unavailable",shadows_result) end
 local shadow_tweaks={available=false,tick=function() end,reset=function() end}
@@ -117,6 +117,9 @@ if buff_ok then buff=buff_result else fail("Status glow unavailable",buff_result
 local gathering={available=false,tick=function() end,reset=function() end}
 local gathering_ok,gathering_result=pcall(function() return require("RiseRehydrated/gather_glow")(cfg,status,fail) end)
 if gathering_ok then gathering=gathering_result else fail("Gathering glow unavailable",gathering_result) end
+local fill={available=false,tick=function() end,reset=function() end}
+local fill_ok,fill_result=pcall(function() return require("RiseRehydrated/character_fill")(cfg,status,fail) end)
+if fill_ok then fill=fill_result else fail("Character fill light unavailable",fill_result) end
 local luts = { available=false, tick=function() end, reset=function() end }
 local lut_ok,lut_result=pcall(function()
     return require("RiseRehydrated/lut")(cfg,status,fail,catalog)
@@ -186,14 +189,18 @@ re.on_pre_application_entry("BeginRendering", function()
         local previous_ready,previous_ok,previous_scene,previous_address=
             shadow_scene_ready,shadow_scene_ok,shadow_scene,shadow_scene_address
         shadow_scene_ready=false;shadow_scene_ok=nil;shadow_scene=nil;shadow_scene_address=nil
-        local shadows_success,shadows_error=pcall(shadows.tick,read_shadow_scene)
-        if not shadows_success then fail("Shadow controls",shadows_error) end
-        local detail_success,detail_error=pcall(shadow_tweaks.tick,read_shadow_scene)
+        local shadows_success,paused=pcall(shadows.tick,read_shadow_scene)
+        if not shadows_success then
+            fail("Shadow controls",paused)
+            paused=cfg.preserve_cinematic_shadows
+        end
+        local detail_success,detail_error=pcall(shadow_tweaks.tick,read_shadow_scene,paused)
         if not detail_success then fail("Shadow detail",detail_error) end
         shadow_scene_ready,shadow_scene_ok,shadow_scene,shadow_scene_address=
             previous_ready,previous_ok,previous_scene,previous_address
         local gathering_success,gathering_error=pcall(gathering.tick)
         if not gathering_success then fail("Gathering glow",gathering_error) end
+        fill.tick()
         catalog.tick()
     end
 end)
@@ -210,6 +217,8 @@ re.on_script_reset(function()
     local proximity_success,proximity_error=pcall(proximity.reset)
     if not proximity_success then fail("Restore proximity fade",proximity_error) end
     buff.reset()
+    local fill_success,fill_error=pcall(fill.reset)
+    if not fill_success then fail("Restore character fill light",fill_error) end
     local shadows_success,shadows_error=pcall(shadows.reset)
     if not shadows_success then fail("Restore shadows",shadows_error) end
     local detail_success,detail_error=pcall(shadow_tweaks.reset)
@@ -282,15 +291,15 @@ re.on_draw_ui(function()
     image.refresh_status()
     menu.draw(cfg,{
         version=VERSION,notice=status.notice,notice_error=status.notice_error,
-        fov=status.fov,camera_distance=status.camera_distance,
+        fov=status.fov,camera_distance=status.camera_distance,camera_curve=status.camera_curve,
         hdr=status.hdr,lut=status.lut,catalog_error=catalog.error,environment=environment.view,
         exposure_error=scene_protection.error,proximity_fade=status.proximity_fade,
         atmosphere={bloom_seen=status.bloom_seen,fog_seen=status.fog_seen},
         shadows=status.shadows,shadow_detail=status.shadow_detail,prebaked=status.prebaked,buff_glow=status.buff_glow,gather_glow=status.gather_glow,
-        slots=slots,
+        character_fill=status.character_fill,slots=slots,
         caps={
-            fov=camera.available,camera_distance=camera.distance,fov_contexts=camera.contexts,
-            scenery=scenery_fade.available,
+            fov=camera.available,camera_distance=camera.distance,lower_camera_curve=camera.lower_curve,fov_contexts=camera.contexts,
+            scenery=scenery_fade.available,scenery_extra=scenery_fade.stage_available,character_fill=fill.available,
             proximity_hunter=proximity.hunter,proximity_buddy=proximity.buddy,proximity_npc=proximity.npc,
             proximity_hunter_self=proximity.hunter_self,
             buff_glow=buff.hunter or buff.buddy,

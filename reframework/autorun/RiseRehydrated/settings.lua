@@ -125,6 +125,7 @@ M.proximity_controls={
 local defaults = {
     enabled=true, disable_tonemapping=false, custom_fov=false, fov_global_enabled=false, fov_global=50,
     custom_camera_distance=false, camera_distance_global_enabled=false, camera_distance_global=1,
+    camera_distance_lower_curve=false,
     neutral_luts=false, lut_all_slots=true,
     lut_path_rules=false, lut_color_boost=0,
     custom_contrast=false, contrast=1, custom_ev=false, ev=0,
@@ -132,11 +133,13 @@ local defaults = {
     fixed_exposure=false, custom_gamma=false, gamma=1,
     custom_brightness=false, min_brightness=0, max_brightness=1,
     custom_sharpness=false, sharpness=0,
-    disable_scenery_fade=true, hunter_fade_self_only=false,
+    disable_scenery_fade=true, scenery_fade_extra=true, hunter_fade_self_only=false,
     custom_buff_glow=false,
     buff_glow_self=true, buff_glow_other=true, buff_glow_followers=true, buff_glow_palico=true, buff_glow_palamute=true,
     buff_self_intensity=0, buff_other_intensity=0, buff_followers_intensity=0, buff_palico_intensity=0, buff_palamute_intensity=0,
     custom_gather_glow=false, gather_glow_intensity=0,
+    custom_character_fill=false, character_fill_intensity=1,
+    preserve_cinematic_shadows=true,
     disable_prebaked_shadows=false,
     shadow_tweaks=false, custom_shadow_resolution=false, shadow_resolution=2048,
     custom_shadow_variance=false, shadow_variance=0.0003,
@@ -153,7 +156,7 @@ M.ranges = {
     contrast={0,5}, ev={-5,5}, gamma={0.1,4.999}, fov_global={20,120}, camera_distance_global={0.25,3},
     min_brightness={-0.999,0.999}, max_brightness={0.01,4.999},
     sharpness={0,1}, lut_color_boost={0,#M.lut_replacements-1},
-    gather_glow_intensity={0,1}, shadow_resolution={384,4096}, shadow_variance={0.0001,0.0015},
+    gather_glow_intensity={0,1}, character_fill_intensity={0,2}, shadow_resolution={384,4096}, shadow_variance={0.0001,0.0015},
     buff_self_intensity={0,1},buff_other_intensity={0,1},buff_followers_intensity={0,1},
     buff_palico_intensity={0,1},buff_palamute_intensity={0,1},
     bloom_intensity={0,2}, bloom_threshold={0,5},
@@ -167,7 +170,7 @@ M.ranges = {
 for _,control in ipairs(M.proximity_controls) do defaults[control.key]=false end
 
 local camera_keys={"custom_fov","fov_global_enabled","fov_global",
-    "custom_camera_distance","camera_distance_global_enabled","camera_distance_global"}
+    "custom_camera_distance","camera_distance_global_enabled","camera_distance_global","camera_distance_lower_curve"}
 for _,context in ipairs(M.fov_contexts) do
     for _,key in ipairs({"fov","camera_distance"}) do
         local prefix=key.."_"..context.id
@@ -486,6 +489,7 @@ function M.builtin(name,current)
         for _,key in ipairs(camera_keys) do out[key]=clean[key] end
     end
     out.disable_scenery_fade=name~="Vanilla"
+    out.scenery_fade_extra=name~="Vanilla"
     if name=="Vanilla" then return out end
     out.disable_hunter_fade=true
     out.custom_sharpness=true;out.sharpness=0.1
@@ -505,6 +509,7 @@ function M.builtin(name,current)
         out.environment_rules=REALISTIC_ENVIRONMENT_RULES
         out.custom_buff_glow=true
         out.custom_gather_glow=true;out.gather_glow_intensity=0
+        out.custom_character_fill=true;out.character_fill_intensity=0
     end
     return M.sanitize(out)
 end

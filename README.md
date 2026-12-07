@@ -2,7 +2,7 @@
 
 Visual customization for Monster Hunter Rise through [REFramework](https://github.com/praydog/REFramework). Adjust the game's native color grading, image controls and visual effects. Settings save automatically, and five custom presets can store complete looks.
 
-The current source is **1.2.0**. See the [changelog](CHANGELOG.md) for its changes and the [user guide](docs/USER_GUIDE.md) for every control.
+The latest release is **1.2.0**, available on [Nexus Mods](https://www.nexusmods.com/monsterhunterrise/mods/3993). This repository also contains the 1.3 work in progress. See the [changelog](CHANGELOG.md) for released changes and the [user guide](docs/USER_GUIDE.md) for every control.
 
 ## Features
 
@@ -25,7 +25,7 @@ When updating from 1.1.0 or an earlier preview, close the game and extract the n
 
 LUT replacement works in SDR and HDR (high dynamic range). Custom SDR gamma and brightness are restricted to SDR. Environment Profiles are included in 1.2.0.
 
-To make your own grading, export **Monster Hunter Rise (.tex.28)** from [ReShade LUT Baker](https://github.com/ISpectre23-dev/ReShade_LUT_Baker). Put the file in `natives/STM/rise_rehydrated/custom_lut/` in the game and refresh the custom LUT library. The user guide explains selection, presets and texture-cache behavior.
+To make your own grading, export **Monster Hunter Rise (.tex.28)** from [ReShade LUT Baker](https://github.com/ISpectre23/ReShade-LUT-Baker). Put the file in `natives/STM/rise_rehydrated/custom_lut/` in the game and refresh the custom LUT library. The user guide explains selection, presets and texture-cache behavior.
 
 ## Documentation
 
@@ -48,4 +48,8 @@ Builds are written to `dist/`. Local research, original dumps and reference down
 
 ## Credits
 
-Built with REFramework and its [official documentation](https://refdocs.praydog.com/). The title uses Reggae One, distributed with its [SIL Open Font License](reframework/fonts/RiseRehydrated/OFL.txt).
+Built with REFramework and its [official documentation](https://refdocs.praydog.com/). The title uses Reggae One, distributed with its [SIL Open Font License](reframework/fonts/RiseRehydrated/OFL.txt). The optional Lower camera curve uses the curve values from UberGrainy's [Closer Minimum Camera Distance](https://www.nexusmods.com/monsterhunterrise/mods/254) (Lower version).
+
+## License
+
+Rise Rehydrated is source-available under the [MIT License with the Commons Clause](LICENSE). You can use, modify and share it for free, but you can't sell it or a product or service whose value comes substantially from it. The title font keeps its own license.

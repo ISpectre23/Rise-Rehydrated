@@ -1,7 +1,7 @@
 CUSTOM LUTS FOR RISE REHYDRATED
 
 Export your grading as Monster Hunter Rise (.tex.28) in ReShade LUT Baker:
-https://github.com/ISpectre23-dev/ReShade_LUT_Baker
+https://github.com/ISpectre23/ReShade-LUT-Baker
 
 Copy the export to this folder. Subfolders are supported.
 Enable LUT replacement, then choose Custom - <filename> globally or for an

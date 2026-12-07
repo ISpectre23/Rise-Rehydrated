@@ -117,7 +117,7 @@ If a requested Color boost or custom file is missing, unreadable, incompatible o
 
 ### Custom LUT library
 
-1. In [ReShade LUT Baker](https://github.com/ISpectre23-dev/ReShade_LUT_Baker), choose **Monster Hunter Rise (.tex.28)** as the output format and export your grading.
+1. In [ReShade LUT Baker](https://github.com/ISpectre23/ReShade-LUT-Baker), choose **Monster Hunter Rise (.tex.28)** as the output format and export your grading.
 2. Copy the resulting `.tex.28` file into `natives/STM/rise_rehydrated/custom_lut/` inside Rise's installation. Subfolders are supported, for example `custom_lut/Night/MyGrade.tex.28`.
 3. Enable **LUT replacement**. The folder is discovered once on activation; to pick up files added or removed during the session, open **Custom LUT library** and press **Refresh custom LUTs**.
 4. Select **Custom - MyGrade**, or **Custom - Night/MyGrade**, as the global replacement or in an individual game LUT's override. Save a custom preset to retain your selections.
@@ -302,4 +302,4 @@ To uninstall, close the game and remove `RiseRehydrated.lua` and the `RiseRehydr
 
 ## Credits
 
-Built with [REFramework](https://github.com/praydog/REFramework) and its official [Lua and ImGui documentation](https://refdocs.praydog.com/api/imgui.html).
+Built with [REFramework](https://github.com/praydog/REFramework) and its official [Lua and ImGui documentation](https://refdocs.praydog.com/api/imgui.html). The optional Lower camera curve uses the curve values from UberGrainy's [Closer Minimum Camera Distance](https://www.nexusmods.com/monsterhunterrise/mods/254) (Lower version).

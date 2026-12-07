@@ -110,15 +110,18 @@ Targets must be finite and strictly increasing. Normalized float32 values must a
 
 ## Packaging
 
-The packager reads the version from `RiseRehydrated.lua`. Release builds require the same version in `modinfo.ini`. For the current source, run:
+The packager reads the version from `RiseRehydrated.lua`. Production builds require the same version in `modinfo.ini` and a Lua 5.4 `luac` with 4-byte instructions, 64-bit integers and double-precision floats. REFramework's Rise build uses Lua 5.4.3. To select a compiler, pass `--luac`, set `LUAC`, install it under `.local/lua54/`, or put `luac` on PATH.
 
 ```powershell
 python tools/package_mod.py
+python tools/package_mod.py --nexus
 ```
 
-Release ZIPs are written to `dist/` and match the source metadata. For versions containing `-preview.`, use `--preview` to write to `dist/previews/` with copied metadata that changes only Name and Version. The packager never rewrites the source `modinfo.ini` or its description.
+The first command writes to `dist/`. The Nexus build goes to `dist/NexusMods/` and omits the root README, the changelog and `docs/`. Both packages retain the project and font licenses. Both compile the staged Lua files under their existing names, retaining relative source names and line information. Every compiled file passes a path leak scan and a load-only check before the ZIP is created. Other files are copied byte for byte.
 
-The packager checks the archive's CRC and every file against its source bytes. It includes only runtime files, included LUTs, font/license, metadata, thumbnail and the documentation. Tests, tools, development dependencies, local custom LUTs and `archive/` are excluded.
+For a version containing `-preview.`, use `python tools/package_mod.py --preview`. Previews contain Lua source and go to `dist/previews/<base version>/` with copied metadata that changes only Name and Version. The source `modinfo.ini` stays intact.
+
+The packager checks the file list, CRC and each archived file against the staged bytes. Tests, tools, development dependencies, local custom LUTs and `archive/` are excluded.
 
 ## Optional dump verification
 

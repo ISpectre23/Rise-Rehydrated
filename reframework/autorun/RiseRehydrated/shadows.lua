@@ -8,7 +8,8 @@ return function(cfg,status,fail,gameplay_allowed,clock)
     status.shadows=info
     local stopped=false
     clock=clock or os.clock -- The Windows CRT clock measures elapsed time.
-    local resume_pending,resume_at,resume_resolution,last_resume_clock=false
+    local resume_target,resume_at,resume_resolution,last_resume_clock
+    local resume_after_cutscene=false
     -- Shadow tweaks and variance can share these lights; Lua keeps their wrappers alive.
     local records,errors={},{}
     local function td(name) return sdk.find_type_definition(name) end
@@ -91,15 +92,19 @@ return function(cfg,status,fail,gameplay_allowed,clock)
         if guarded("Restore shadow "..key,restore_value,entry) then forget(key) end
     end
     local function clear_recovery()
-        resume_pending=false;resume_at=nil;resume_resolution=nil;last_resume_clock=nil
+        resume_target=nil;resume_at=nil;resume_resolution=nil;last_resume_clock=nil
+        resume_after_cutscene=false
     end
     local function defer_resolution(current,entry,target)
-        if target<=2048 or current==target then clear_recovery();return false end
-        if entry and current~=entry.last then
-            -- Let the game's graphics updates finish instead of rebuilding against them every frame.
-            resume_pending=true;resume_at=nil
+        if current==target then clear_recovery();return false end
+        if resume_target~=target or (resume_after_cutscene and not cfg.preserve_cinematic_shadows) then
+            clear_recovery()
         end
-        if not resume_pending then return false end
+        if entry and target==entry.last and current~=entry.last then
+            -- Let the game's graphics updates finish instead of rebuilding against them every frame.
+            resume_target=target;resume_at=nil;resume_after_cutscene=false
+        end
+        if not resume_target then return false end
         local now=clock()
         if not finite(now) or now<0 then error("Shadow recovery clock is invalid") end
         if not resume_at or current~=resume_resolution or (last_resume_clock and now<last_resume_clock) then
@@ -178,13 +183,15 @@ return function(cfg,status,fail,gameplay_allowed,clock)
     function api.tick(shared_scene)
         frame=frame+1
         local wanted=not stopped and cfg.enabled
+        info.playback_error=nil
         if not wanted and next(records)==nil and next(errors)==nil then
             info.lights=0;info.dynamic_shadows=nil;info.resolution_suspended=nil;next_config_scan=0
             clear_recovery();clear_lights();scene_id=nil;scans.reset()
             return
         end
         local keep={};info.lights=0
-        if wanted and (cfg.custom_shadow_resolution or cfg.custom_shadow_variance or cfg.disable_prebaked_shadows or settings.shadow_active(cfg)) then
+        local requested=wanted and (cfg.custom_shadow_resolution or cfg.custom_shadow_variance or cfg.disable_prebaked_shadows or settings.shadow_active(cfg))
+        if requested then
             if frame>=next_config_scan then
                 next_config_scan=frame+60;info.dynamic_shadows=nil
                 if get_options and get_dynamic then
@@ -194,19 +201,26 @@ return function(cfg,status,fail,gameplay_allowed,clock)
                 end
             end
         else info.dynamic_shadows=nil;next_config_scan=0 end
+        local paused=false
+        if requested and cfg.preserve_cinematic_shadows then
+            local ok,value=pcall(read_playback)
+            paused=not ok or not value
+            if not ok then
+                info.playback_error=tostring(value)
+                fail("Read shadow playback state",value)
+            end
+        end
         info.resolution_suspended=nil
         if wanted and cfg.custom_shadow_resolution and api.resolution and settings.valid_shadow_resolution(cfg.shadow_resolution) then
-            local ok,value=guarded("Read shadow playback state",read_playback)
-            local allowed=ok and value==true
-            info.resolution_suspended=not allowed
-            if allowed then
-                keep.resolution=apply("resolution",nil,get_res,set_res,cfg.shadow_resolution,"resolution")
+            if paused then
+                -- Rebuilding shadow resources waits until the camera handoff has settled.
+                clear_recovery();resume_target=cfg.shadow_resolution;resume_after_cutscene=true
+                info.resolution_suspended=true
             else
-                -- Resizing recreates shadow resources; avoid doing that during the camera handoff.
-                clear_recovery();resume_pending=cfg.shadow_resolution>2048
+                keep.resolution=apply("resolution",nil,get_res,set_res,cfg.shadow_resolution,"resolution")
             end
-        else clear_recovery();errors["Read shadow playback state"]=nil end
-        local variance=wanted and cfg.custom_shadow_variance and api.variance and finite(cfg.shadow_variance)
+        else clear_recovery() end
+        local variance=wanted and not paused and cfg.custom_shadow_variance and api.variance and finite(cfg.shadow_variance)
             and cfg.shadow_variance>=0.0001 and cfg.shadow_variance<=0.0015
         if variance then
             local scene_ok=guarded("Read shadow scene",read_scene,shared_scene)
@@ -232,10 +246,11 @@ return function(cfg,status,fail,gameplay_allowed,clock)
             if key and not keep[key] and not records[key] then errors[operation]=nil end
         end
         refresh_error()
+        return paused
     end
     function api.reset()
         stopped=true;clear_recovery()
-        info.dynamic_shadows=nil;info.resolution_suspended=nil
+        info.dynamic_shadows=nil;info.resolution_suspended=nil;info.playback_error=nil
         for key,entry in pairs(records) do restore(key,entry) end
         clear_lights();scene_id=nil;scans.reset()
         errors["Read shadow scene"]=nil;errors["Find shadow lights"]=nil;refresh_error()

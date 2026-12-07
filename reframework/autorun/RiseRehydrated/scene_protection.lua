@@ -32,18 +32,19 @@ return function(cfg,fail)
     end)
     if not ok then report(err) end
     -- Read the current game manager each time; loading screens can replace it.
+    local function read_state()
+        local manager=instance_field:get_data(nil)
+        local state=manager and status_field:get_data(manager)
+        -- Unknown states suspend protected overrides.
+        if type(state)~="number" or not known[state] or state==title then return false end
+        -- Check playback at application time so cuts and skips need no polling delay.
+        local active=playing:call(nil)
+        if type(active)~="boolean" then error("Rise cutscene playback status is not a boolean") end
+        return not active
+    end
     function api.gameplay_allowed()
         if not ready then return false,api.error end
-        local read,value=pcall(function()
-            local manager=instance_field:get_data(nil)
-            local state=manager and status_field:get_data(manager)
-            -- Unknown states suspend protected overrides.
-            if type(state)~="number" or not known[state] or state==title then return false end
-            -- Check playback at application time so cuts and skips need no polling delay.
-            local active=playing:call(nil)
-            if type(active)~="boolean" then error("Rise cutscene playback status is not a boolean") end
-            return not active
-        end)
+        local read,value=pcall(read_state)
         if not read then report(value);return false,api.error end
         api.error=nil
         return value==true

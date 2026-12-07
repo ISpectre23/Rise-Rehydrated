@@ -374,8 +374,9 @@ local function active_counts(cfg, view)
         environment=cfg.environment_profiles and environment and environment.overrides or 0,
         shadows = shadow_count,
         glow = count(caps.scenery and cfg.disable_scenery_fade, caps.buff_glow and cfg.custom_buff_glow,
-            caps.gather_glow and cfg.custom_gather_glow) + proximity_count,
-        camera = count(caps.fov and settings.fov_active(cfg),caps.camera_distance and settings.distance_active(cfg)),
+            caps.gather_glow and cfg.custom_gather_glow, caps.character_fill and cfg.custom_character_fill) + proximity_count,
+        camera = count(caps.fov and settings.fov_active(cfg),caps.camera_distance and settings.distance_active(cfg),
+            caps.lower_camera_curve and cfg.camera_distance_lower_curve),
         advanced = count(caps.tonemapping and tone_off),
     }
 end
@@ -864,8 +865,15 @@ local function draw_shadows(cfg, view, actions, caps, counts, slider, toggle, sh
                 if view.shadows.dynamic_shadows then note("Dynamic Shadows: On")
                 else warning(dynamic_warning) end
             end
+            toggle("Disable shadow settings on title screen and cutscenes", "preserve_cinematic_shadows",
+                "Use the game's own shadows on the title screen and during cutscenes. Your shadow settings come back when gameplay resumes; a custom shadow resolution returns two seconds later. Turn this off to keep them in cutscenes too; high resolutions can lower the frame rate there.",
+                nil, (counts.shadows or 0)==0)
+            if cfg.enabled and cfg.preserve_cinematic_shadows then
+                error_message("Cutscene detection unavailable", view.shadows.playback_error,
+                    "Shadow settings stay paused. Turn off Disable shadow settings on title screen and cutscenes, or update REFramework.")
+            end
             if caps.shadow_resolution then
-                toggle("Custom shadow resolution", "custom_shadow_resolution", "Shadow-map size. Higher values give more detailed shadows but use more GPU memory and can reduce performance.\nThe game's resolution is used in the title screen and cutscenes. Sizes above 2048 resume after two seconds of stable gameplay.", function()
+                toggle("Custom shadow resolution", "custom_shadow_resolution", "Shadow-map size. Higher values give more detailed shadows but use more GPU memory and can reduce performance.", function()
                     local values, index = settings.shadow_resolutions, 1
                     for i, value in ipairs(values) do if cfg.shadow_resolution == value then index = i end end
                     imgui.set_next_item_width(field_width())
@@ -916,7 +924,15 @@ end
 local function draw_glow(cfg, view, actions, caps, counts, checkbox, slider, toggle)
     if section("glow", "Visibility & Glow", counts.glow, false) then
         heading("Proximity fade")
-        if caps.scenery then toggle("Disable scenery fade", "disable_scenery_fade", "Keep scenery fully visible when the camera gets close to it.")
+        if caps.scenery then
+            local nested
+            if caps.scenery_extra then
+                nested=function()
+                    checkbox("Include situational fades","scenery_fade_extra")
+                    hint("Also keep scenery visible during fights. In combat, the game fades large scenery near the camera, such as the Jungle's giant trees. Turn this off to let it fade so it doesn't block your view.","Include situational fades")
+                end
+            end
+            toggle("Disable scenery fade", "disable_scenery_fade", "Keep scenery fully visible when the camera or a monster gets close to it.",nested)
         else note("Scenery fade is unavailable with the current game version.") end
         for _,control in ipairs(settings.proximity_controls) do
             if caps[control.cap] then
@@ -993,6 +1009,14 @@ local function draw_glow(cfg, view, actions, caps, counts, checkbox, slider, tog
                     function() slider("Gathering glow intensity", "gather_glow_intensity") end)
             else note("Gathering glow is unavailable.") end
             error_message("Gathering glow error", view.gather_glow.error)
+        end
+        if view.character_fill then
+            heading("Fill light")
+            if caps.character_fill then
+                toggle("Custom character fill light", "custom_character_fill", "Adjust the soft light the game adds to hunters, Buddies and village NPCs so they stand out from the scenery. Its strength changes with the area and time of day; in some places, such as the Jungle by day, the game already turns it off. 0 removes it.",
+                    function() slider("Fill light intensity", "character_fill_intensity", "%.3f") end)
+            else note("Character fill light is unavailable.") end
+            error_message("Character fill light error", view.character_fill.error)
         end
         end_section()
     end
@@ -1330,7 +1354,7 @@ end
 -- Camera controls -------------------------------------------------------
 local function draw_camera(cfg, view, actions, caps, counts, slider, toggle)
     if section("camera", "Camera", counts.camera, false) then
-        if not caps.fov and not caps.camera_distance then note("Camera options are unavailable with the current game version.")
+        if not caps.fov and not caps.camera_distance and not caps.lower_camera_curve then note("Camera options are unavailable with the current game version.")
         else
             note("Camera settings save automatically and are independent of all presets.")
             local function camera_controls(key,label,global_label,description,format,info)
@@ -1402,8 +1426,13 @@ local function draw_camera(cfg, view, actions, caps, counts, slider, toggle)
                 camera_controls("fov","Custom field of view","Global field of view",
                     "Adjust the gameplay camera's base vertical field of view (FOV), in degrees. The game's own zoom effects still apply. Title screens, cutscenes and other camera types keep their framing.","%.1f deg",view.fov)
             end
+            if caps.camera_distance or caps.lower_camera_curve then heading("Distance") end
+            if caps.lower_camera_curve then
+                toggle("Use Lower camera curve","camera_distance_lower_curve",
+                    "Bring the camera closer at the low end of the game's Camera Distance option, on foot, on a Palamute and while Wyvern Riding. On foot, it also sits lower. While you aim a Wiredash, the camera shifts right so your hunter doesn't block the reticle. Custom distance multipliers apply on top.")
+                error_message("Camera curve error",view.camera_curve and view.camera_curve.error)
+            end
             if caps.camera_distance then
-                heading("Distance")
                 camera_controls("camera_distance","Custom camera distance","Global camera distance",
                     "Move the gameplay camera closer or farther. 1.00x keeps the game's distance, including your in-game camera setting. Camera height follows the game's own curve where supported, and walls still push the camera in.","%.2fx",view.camera_distance)
             end

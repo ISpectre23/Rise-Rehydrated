@@ -277,9 +277,10 @@ return function(cfg,status,fail,clock)
         end
     end
     -- Runtime lifecycle -----------------------------------------------------
-    function api.tick(shared_scene)
-        local enabled=not stopped and cfg.enabled and api.available and settings.shadow_active(cfg)
-        baked_active=not stopped and cfg.enabled and api.prebaked and cfg.disable_prebaked_shadows
+    function api.tick(shared_scene,paused)
+        local wanted=not stopped and cfg.enabled and not paused
+        local enabled=wanted and api.available and settings.shadow_active(cfg)
+        baked_active=wanted and api.prebaked and cfg.disable_prebaked_shadows
             and status.shadows~=nil and status.shadows.dynamic_shadows==true or false
         local baked_changed=baked_active~=baked_previous
         baked_previous=baked_active

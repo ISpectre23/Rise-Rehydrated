@@ -6,8 +6,13 @@ return function(cfg,status,fail)
     local api={available=false}
     local stopped=false
     local retry=function() end
-    function api.tick() retry() end
-    function api.reset() stopped=true;retry() end
+    local stage={available=false,tick=function() end,reset=function() end}
+    local ok,result=pcall(function() return require("RiseRehydrated/stage_dissolve")(cfg,status,fail) end)
+    if ok then stage=result else fail("Install scenery dissolve thresholds",result) end
+    api.stage_available=stage.available
+    api.available=stage.available
+    function api.tick() retry();stage.tick() end
+    function api.reset() stopped=true;retry();stage.reset() end
     if not thread or not thread.get_hook_storage then return api end
 
     local function install(type_name,option,fields,prefix)
@@ -99,7 +104,8 @@ return function(cfg,status,fail)
         if not ok then fail("Install camera fade hook",value);return false end
         return value
     end
-    api.available=capability("snow.camera.CameraDissolveStage","disable_scenery_fade",
+    api.camera_available=capability("snow.camera.CameraDissolveStage","disable_scenery_fade",
         {"_IsUseDissolve","_IsUseDissolve_Marionette"},"scenery_fade")
+    api.available=api.camera_available or api.stage_available
     return api
 end
