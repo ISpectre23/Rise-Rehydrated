@@ -1,55 +1,41 @@
 # Rise Rehydrated user guide
 
-Visual customization for Monster Hunter Rise through REFramework: scene color grading, sharpening, exposure, bloom, fog, shadows, camera fading and glow. Settings save automatically, and five custom presets can store complete looks.
+Everything the menu can do, explained in plain words. In game, hovering over a control shows a short version of the same thing. The [changelog](../CHANGELOG.md) lists what changed in each release, and the [README](../README.md) covers installation.
 
-Changes take effect immediately. Settings save about 0.35 seconds after your last edit, even with the menu closed. Resetting scripts or requesting a REFramework configuration save also saves current settings. If a save fails, the mod shows an error and retries; a game crash can still lose unsaved changes.
+## The basics
 
-See the [changelog](../CHANGELOG.md) for changes since 1.0.0.
+Open **REFramework > Script Generated UI > Rise Rehydrated**.
 
-## Installation
+Changes apply immediately and save on their own a moment later, even with the menu closed. If a save fails, the mod tells you and keeps trying. A game crash right after a change can still lose it.
 
-1. Install [REFramework for Monster Hunter Rise](https://github.com/praydog/REFramework).
-2. Close the game and extract the ZIP into the Monster Hunter Rise directory. Keep both the `reframework` and `natives` folder structures.
-3. In REFramework, open **LooseFileLoader** and enable **Enable Loose File Loader** to use the supplied Color boost LUTs or your own custom LUTs. Neutral uses a LUT already included in the game.
-4. Open **Script Generated UI > Rise Rehydrated**.
+Every section starts folded. A folded section tells you how many of its options are on, for example **Shadows (1 on)**. Red warnings mean something needs your attention and tell you what to turn on. Amber notes are reminders about things the mod can't check by itself.
 
-Close the game before replacing the mod files with a newer build.
+**Enable mod** is the master switch. Turn it off and every override is suspended, with all your choices kept for later. Presets still work while it's off. If your game or REFramework version doesn't support a control, it's hidden or greyed out. Error details only show up when something actually goes wrong.
 
-### Updating from 1.1.0 or an earlier preview
-
-Extract the new package over the existing installation and replace the included files. You do not need to delete older helper Lua files inside `reframework/autorun/RiseRehydrated/`: the new entry script does not load them. Keep only one `RiseRehydrated.lua` entry script directly in `autorun`; backup copies with other `.lua` names there can also run.
-
-Keep your saved settings and presets. Older data files are imported when the corresponding current file is absent; existing current files take priority.
-
-## Menu
-
-| Section | Controls |
+| Section | What's inside |
 | --- | --- |
-| Presets | Vanilla, Vanilla+, Realistic [WIP] and five custom preset slots. |
-| LUT Manager | Global replacement (replacement LUT and slots), Custom LUT library, and Advanced: LUT overrides (a choice for each game LUT, with a catalog). |
-| Image | Detail & contrast (sharpening, contrast), Exposure (exposure mode, custom exposure) and SDR output (gamma, brightness). |
+| Presets | Vanilla, Vanilla+, Realistic [WIP], Shadow presets and five custom preset slots. |
+| LUT Manager | Global replacement, Custom LUT library and LUT overrides for each game LUT. |
+| Image | Sharpening, contrast, exposure, and gamma and brightness for SDR. |
 | Bloom & Fog | Bloom, fog and distant fog, including colors and distances. |
-| Shadows | Shadow-map resolution, filtering variance and adjustable Shadow tweaks. |
-| Visibility & Glow | Proximity fading for scenery, hunters, buddies and village characters, status buff glow by character category, and gathering/wildlife glow. |
-| Environment Profiles | Exposure and fog rules by map, hunter area and Day/Night, with inheritance and optional transitions. |
-| Camera | Field of view and camera distance, with global and per-situation choices. All presets preserve these settings. They save only in your current configuration. |
+| Shadows | Shadow resolution, filtering, prebaked shadow removal and Shadow tweaks. |
+| Visibility & Glow | Proximity fade, status buff glow, gathering glow and character fill light. |
+| Environment Profiles | Exposure and fog for each map, area and time of day. |
+| Camera | Field of view and camera distance, globally or for specific situations. |
 | Experimental | Tonemapping bypass. |
-
-All sections and LUT catalog groups start folded. Your choice to open or close them is retained during the session. A folded section shows how many of its overrides are on, for example **Shadows (1 on)**; overrides suspended by the master switch, HDR output or the tonemapping bypass are not counted. Descriptions appear when hovering over controls. Important warnings are red and state what needs to be enabled.
-
-The mod title uses a small subset of Reggae One, included in `reframework/fonts/RiseRehydrated/` with its credits and license. The rest of the menu uses REFramework's normal font. If the title font is unavailable, the menu uses the normal font too.
-
-**Enable mod** suspends all overrides when off and retains your saved choices. Presets remain available while the mod is disabled. Unsupported controls are hidden or disabled; error details appear only when an error occurs.
 
 ## Presets
 
-- **Vanilla** restores the game's visual effects while keeping your field of view and camera-distance settings.
-- **Vanilla+** refines Rise's own look with a more natural image and balanced color grading that preserves the original art direction. Scenery and hunters stay visible near the camera.
-- **Realistic [WIP]** is tuned for each map and time of day, with more natural light, deeper atmosphere and a cleaner screen without glowing buffs or gathering points. Nights feel like nights; unlit caves can be much darker and less comfortable for gameplay. Its exposure and fog adapt through included Environment Profiles. Its look is still being tuned.
+The look presets replace your visual settings, so save your current look to a custom slot first if you want to keep it. No preset ever touches your camera settings.
+
+- **Vanilla** is the game's original look. Every visual override goes off and only your camera settings stay. Useful for comparisons, or if you suddenly develop nostalgia for stock Rise.
+- **Vanilla+** keeps Rise's art direction mostly intact and cleans up some of its nonsense: more balanced grading by area, less sharpening, subtle SDR tuning, cleaner shadow filtering, and scenery and hunters that stay visible near the camera. If you already like how Rise looks, start here.
+- **Realistic [WIP]** is the full Rehydrated treatment: grading, exposure and fog tuned for each map and time of day, cleaner shadows, and no buff glow, gathering glow or character fill light. Nights feel like nights, and caves with little real light get much darker than vanilla, so it may not suit everyone's gameplay. Its exposure and fog come from included Environment Profiles. It's still being tuned, so its look may keep changing.
 
 | Setting | Vanilla+ | Realistic [WIP] |
 | --- | --- | --- |
 | Disable scenery fade | On | On |
+| Include situational fades | On | On |
 | Disable hunter fade | On | On |
 | Apply only to your hunter | Off | Off |
 | Disable buddy fade | Off | Off |
@@ -60,17 +46,18 @@ The mod title uses a small subset of Reggae One, included in `reframework/fonts/
 | Custom exposure (EV) | Off | +1.0 |
 | Custom SDR gamma | 1.1 | Off |
 | Custom SDR brightness | Off | Off |
-| LUT replacement | On, Replacement LUT Neutral, ColorCube 0-2 deselected | Same as Vanilla+ |
+| LUT replacement | On: Replacement LUT Neutral, no slots ticked | Same as Vanilla+ |
 | LUT overrides | Eleven game LUTs, listed below | Twelve game LUTs, listed below |
 | Custom bloom threshold | Off | Off |
-| Custom fog density | Off | Off globally; Environment Profiles |
-| Custom distant fog | Off | Off globally; Environment Profiles |
+| Custom fog density | Off | Off globally, set by Environment Profiles |
+| Custom distant fog | Off | Off globally, set by Environment Profiles |
 | Custom shadow variance | 0.0007 | 0.0007 |
 | Custom status buff glow | Off | On, every category at 0.0 |
 | Custom gathering glow | Off | On, 0.0 |
+| Custom character fill light | Off | On, 0.0 |
 | Environment Profiles | Off, no rules | On, 19 rules, 15-second transitions |
 
-Every other global override is off. ColorCube 0-2 keep their vanilla LUTs unless a listed override applies. The Color boost grades require **Enable Loose File Loader** (see Installation).
+Everything else is off. ColorCube 0-2 keep the game's LUTs unless one of these overrides applies. The Color boost grades need **Enable Loose File Loader** (see the README).
 
 | Game LUT | Vanilla+ | Realistic [WIP] |
 | --- | --- | --- |
@@ -87,219 +74,242 @@ Every other global override is off. ColorCube 0-2 keep their vanilla LUTs unless
 | `stage/v01/a00/other/lut/v01a00_colorcubelinear.tex` | Neutral | Neutral |
 | `stage/v01/a02/other/lut/v01a02_colorcubelinear.tex` | Neutral | Neutral |
 
-To create a preset, choose a slot under **Custom presets**, enter a name and select **Save custom preset**. Occupied slots offer **Overwrite custom preset**. **Load** applies the saved look; **Clear** removes that slot.
+### Shadow presets
 
-Custom presets store your visual settings, including the master switch, slot selection, every LUT override, the Replacement LUT (including custom LUT file paths), fog colors and distances, shadows, and all glow categories and intensities. Field of view and camera distance are excluded. Presets are independent snapshots. Catalog discovery history is shared across presets; search and display filters only change how the catalog is viewed. Custom LUT files themselves are not embedded in a preset: keep them installed at their saved paths.
+**SD Shadows** and **HD Shadows** give you sharper shadows in one click, on top of whatever look you're using. They only change shadow settings.
 
-## Image and display
+- **SD Shadows** turns on Shadow tweaks with its default values, removes prebaked scenery shadows, sets variance to 0.0006 and lets the game decide the shadow resolution. Your saved resolution number is kept for later.
+- **HD Shadows** does the same with variance at 0.00035 and the shadow resolution at 3584, for the sharpest result at a higher GPU cost.
 
-**Sharpness** runs from 0, with sharpening removed, to 1, the game's maximum sharpening. **Exposure mode** offers **Automatic**, which retains scene behavior, and **Fixed**, which prevents automatic exposure adaptation. **Custom exposure (EV)** adjusts the scene exposure parameter from −5 to 5.
+### Custom presets
 
-**Disable Custom exposure on title screen and cutscenes** is on by default. It suspends Custom exposure in those scenes and resumes your chosen value during gameplay. It also applies when Environment Profiles provide the exposure value. Your settings and presets retain their values. Turn it off to apply Custom exposure everywhere. This option leaves Exposure mode and other visual controls unchanged. If cutscene detection is unavailable while this option is on, Custom exposure stays suspended. Turn the option off or update REFramework.
+Pick a slot under **Custom presets**, type a name and press **Save custom preset**. A slot that's already in use offers **Overwrite custom preset** instead. **Load** applies the look in that slot and **Clear** empties it.
 
-SDR gamma and brightness are available only in SDR and also affect the interface. Their ranges exclude problematic endpoints, and brightness limits retain a safe gap. The previous display values are restored when an override is disabled. In HDR or an unknown display mode these controls are suspended.
+A custom preset stores your whole look: the master switch, every LUT choice (including the paths of your custom LUTs), image, bloom, fog, shadows, Environment Profiles, fades and glow. Camera settings are never part of a preset. Your custom LUT files aren't stored inside the preset, so keep them where they are. The LUT catalog and the list of discovered areas are shared by all presets.
 
-**Disable tonemapping** bypasses the entire stage, including sharpening and other image effects. Sharpening, contrast, exposure and LUT replacement are suspended while that bypass is active; SDR display settings remain independent.
+## Image
+
+- **Custom sharpening** sets **Sharpness** from 0, no sharpening at all, to 1, the game's maximum.
+- **Custom contrast** adjusts the contrast of the rendered scene.
+- **Exposure mode**: **Automatic** keeps the game's eye adaptation, **Fixed** stops it.
+- **Custom exposure (EV)** shifts the scene's exposure from -5 to +5. Scene lighting and automatic adaptation still affect the result.
+- **Disable Custom exposure on title screen and cutscenes** is on by default. It pauses custom exposure there, including exposure set by Environment Profiles, and brings it back when gameplay resumes. Turn it off to use your exposure everywhere. If the mod can't detect cutscenes with your REFramework version, custom exposure stays paused until you turn this option off or update REFramework.
+
+**SDR output** has **Custom SDR gamma** and **Custom SDR brightness** (minimum and maximum brightness). They only work in SDR, and they also change the game's interface. Their ranges leave out the extremes that break the image, and minimum brightness always stays below maximum. While the game outputs HDR, or before the display mode is known, they pause on their own. Turning one off gives the game its original value back.
+
+**Experimental > Disable tonemapping** skips the game's whole tonemapping stage, including sharpening and the other effects inside it. Sharpening, contrast, exposure and LUT replacement pause while it's on. SDR gamma and brightness keep working.
 
 ## LUT Manager
 
-Enable **LUT replacement** first. It works in SDR and HDR with tonemapping enabled, and it switches on both parts of the LUT Manager. Neutral, Color boost and individual LUT overrides remain active when switching display mode. Only Custom SDR gamma and brightness are restricted to SDR.
+LUTs are what give each area of Rise its color grading. The LUT Manager lets you replace them.
 
-Turning **LUT replacement** off locks the replacement, slot, override and filter controls without clearing their values. Re-enabling it restores editing with your choices intact.
+Turn on **LUT replacement** first. It works in SDR and HDR, as long as tonemapping is on. Turning it off locks the LUT controls but keeps all your choices.
+
+**Neutral** uses a neutral LUT that already ships with the game, so it strips the game's color grading without adding a look of its own, and it works without Loose File Loader. The three **Color boost** grades (Subtle, Medium and Strong) come with the mod and need **Enable Loose File Loader**. The menu shows that requirement in amber because it can't check whether it's on.
 
 ### Global replacement
 
-Choose **Neutral**, **Color boost - Subtle**, **Color boost - Medium**, **Color boost - Strong** or a discovered **Custom - ...** grade as the **Replacement LUT**. Included grades appear first; user files always carry the **Custom** prefix. The replacement applies in every scene to the selected slots. **All detected LUT slots** replaces every slot the scene uses; turn it off to tick individual ColorCube 0, 1 and 2 slots. Unticked slots keep their vanilla LUT. Selection follows each slot index as scenes change.
+Choose the **Replacement LUT**: Neutral, one of the Color boost grades or one of your **Custom - ...** files. It applies in every scene, to the slots you select. **All detected LUT slots** replaces every slot the scene uses; turn it off to tick ColorCube 0, 1 and 2 one by one. Unticked slots keep the game's LUT.
 
-Color boost uses the three supplied LUT files and requires REFramework's **Enable Loose File Loader** setting. The menu shows this requirement in amber because it cannot verify whether it is already met. Red warnings identify detected problems.
+If a Color boost or custom file is missing, unreadable or incompatible, the mod uses Neutral in its place and keeps everything else working. A red warning appears and **Unavailable LUTs** explains what went wrong. Your choices stay saved. Once you've fixed the file, turn **LUT replacement** off and on again, or press **Refresh custom LUTs** for custom files.
 
-If a requested Color boost or custom file is missing, unreadable, incompatible or fails resource validation, the mod uses the game's **Neutral** LUT for that grade. Other available grades and Vanilla choices keep working. This also applies to **Follow global** when its selected slot uses an unavailable replacement. The UI and saved presets retain your requested choices; the LUT Manager shows a red warning while fallback is active, with explanations under **Unavailable LUTs**. After correcting the installation, turn **LUT replacement** off and on to retry, or use **Refresh custom LUTs** for added or removed custom files.
-
-### Custom LUT library
+### Custom LUTs
 
 1. In [ReShade LUT Baker](https://github.com/ISpectre23/ReShade-LUT-Baker), choose **Monster Hunter Rise (.tex.28)** as the output format and export your grading.
-2. Copy the resulting `.tex.28` file into `natives/STM/rise_rehydrated/custom_lut/` inside Rise's installation. Subfolders are supported, for example `custom_lut/Night/MyGrade.tex.28`.
-3. Enable **LUT replacement**. The folder is discovered once on activation; to pick up files added or removed during the session, open **Custom LUT library** and press **Refresh custom LUTs**.
-4. Select **Custom - MyGrade**, or **Custom - Night/MyGrade**, as the global replacement or in an individual game LUT's override. Save a custom preset to retain your selections.
+2. Copy the `.tex.28` file to `natives\STM\rise_rehydrated\custom_lut\` in your Rise folder. Subfolders work too, for example `custom_lut\Night\MyGrade.tex.28`.
+3. Turn on **LUT replacement**. The folder is read when you turn it on; for files you add or remove while the game is running, open **Custom LUT library** and press **Refresh custom LUTs**.
+4. Pick **Custom - MyGrade** (or **Custom - Night/MyGrade**) as the Replacement LUT or in an individual LUT override. Save a custom preset if you want to keep the selection with a look.
 
-Custom LUTs must use the Baker's compatible 32 x 32 x 32 TEX28 export. PNG, CUBE and unrelated game TEX formats are not loaded directly. Requested files are checked before native resource creation; unused files are not read or loaded. No sidecar JSON is required.
+**Making a grading in ReShade:** create it over **Neutral**, not over the game's LUTs or another replacement. A custom LUT replaces the game's grading instead of adding to it, so a grading made over another LUT won't look the same in game. Only color adjustments carry over; effects like sharpening, bloom or vignette don't. Once your LUT is in use, turn off those color effects in ReShade so the grading isn't applied twice.
 
-Selections use stable relative file paths rather than list positions. Adding another file or changing discovery order cannot redirect a preset to a different LUT. A removed custom LUT stays listed as **[missing]** while selected, with Neutral as fallback; restoring it at the same path makes the saved choice usable again. Renaming or moving a file creates a different choice.
+The mod only loads the 32 x 32 x 32 `.tex.28` files that LUT Baker exports. PNG, CUBE and other game textures aren't loaded directly.
 
-**Restart Rise after overwriting a LUT that has already been loaded.** The refresh button discovers names and retries validation; it does not flush the engine's texture cache. When adding a new grading during a session, use a new filename and refresh the library. Disable the original ReShade color techniques when applying their baked grading natively, to avoid applying it twice.
+Your choices are remembered by file path. Adding new files never redirects a saved choice to the wrong LUT. If a selected file disappears, it stays in the list as **[missing]** and Neutral takes its place until you put it back at the same path. Renaming or moving a file makes it a different choice.
 
-Custom LUT replacement uses the same scene path as included grades and remains available in SDR and HDR. Discovery, validation and resource creation happen outside scene hooks. At most one new custom LUT is prepared per tick; the new selection starts applying once its requested LUTs are ready. Disabling LUT replacement, the mod, or tonemapping stops custom discovery and reads after any pending restoration.
+**Restart the game after overwriting a LUT that was already loaded.** Refresh finds new and removed files, but the game keeps the old texture in memory. When you're iterating on a grading, saving it under a new filename and refreshing is faster.
 
-### Advanced: LUT overrides
+### LUT overrides
 
-Enable **Use LUT overrides** to choose what replaces each of the game's LUTs individually. While **LUT replacement** is active, the catalog remembers the game's LUT file paths as scenes are visited and groups them by map/folder identifiers. Discovery pauses when replacement is off or suspended; previously discovered paths stay saved. Day, Night and other variant labels come from recognizable filenames. It does not change the game clock.
+Under **Advanced: LUT overrides**, turn on **Use LUT overrides** to choose what replaces each of the game's LUTs individually.
 
-Every game LUT offers the included choices below plus your discovered custom LUTs:
+The catalog learns the game's LUTs as you visit scenes with LUT replacement on, and groups them by map. Day, Night and other labels come from their filenames. Every game LUT offers these choices, plus your custom LUTs:
 
-| Choice | Behavior |
+| Choice | What it does |
 | --- | --- |
-| Follow global | No override. The LUT is replaced with the Replacement LUT while its slot is selected and stays vanilla while the slot is unticked. The label shows the live result, for example **Follow global (Neutral)** or **Follow global (Vanilla, slot off)**. |
-| Vanilla | Keep this original LUT, even when its slot is selected. |
-| Neutral | Replace this LUT with Neutral, regardless of slot selection. |
-| Color boost - Subtle / Medium / Strong | Replace this LUT with that grade, regardless of slot selection or the Replacement LUT. |
-| Custom - ... | Replace this LUT with your chosen custom file, independently of other areas and the global replacement. |
+| Follow global | No override. The LUT gets the Replacement LUT while its slot is ticked, and stays vanilla while it isn't. The label shows the result, for example **Follow global (Neutral)** or **Follow global (Vanilla, slot off)**. |
+| Vanilla | Keeps this LUT as the game made it, even when its slot is ticked. |
+| Neutral | Replaces this LUT with Neutral, whatever the slots say. |
+| Color boost - Subtle / Medium / Strong | Replaces this LUT with that grade, whatever the slots or the Replacement LUT say. |
+| Custom - ... | Replaces this LUT with your file. |
 
-Overrides apply wherever that exact path is used and take priority over Global replacement. For example, one map can use Medium, another Neutral, and another Vanilla even when they share ColorCube 0. Turning off **Use LUT overrides** suspends these choices without deleting them.
+Overrides apply wherever that exact LUT is used and win over the global replacement. That's how one map can use Medium, another Neutral and another Vanilla, even when they share ColorCube 0. Turning off **Use LUT overrides** pauses them without deleting anything.
 
-**Search LUTs** matches file paths, filenames, map groups and variants. **Show** selects all discovered LUTs, the current scene, or LUTs with overrides. **Slot filter** narrows the list by observed slot. **Clear filters** resets the catalog view. An **[active]** marker identifies LUTs detected in the current scene.
+**Search LUTs** looks through file paths, filenames, map groups and variants. **Show** switches between all discovered LUTs, the current scene and the LUTs that have an override. **Slot filter** narrows the list by slot, and **Clear filters** resets the view. **[active]** marks the LUTs in use right now.
 
-The mod preserves the game's existing LUT blend weights. Color boost changes the replacement grade; it is not a strength slider for retained vanilla LUTs.
+The mod keeps the game's own blending between LUTs. Color boost is a grade that replaces a LUT, not a strength slider for the game's grading.
 
-## Bloom and fog
+## Bloom & Fog
 
-Bloom can be disabled or adjusted through its intensity multiplier and threshold. Intensity 0 removes its contribution. Custom values respect scenes where bloom is already disabled.
+- **Disable bloom** removes the glow around bright areas. **Custom bloom intensity** scales it, and 0 removes it. **Custom bloom threshold** limits bloom to the brightest highlights as you raise it. Scenes where the game already turns bloom off stay that way.
+- **Disable fog** removes all fog, sky fog and distant fog included.
+- **Custom fog density** and **Custom fog start distance** change how thick the fog is and where it begins. **Custom fog color** tints it. None of the three affect the sky.
+- **Custom fog opacity** caps how opaque the fog can get, and this one also affects sky fog.
+- **Custom distant fog** shapes the transition to distant fog: where it ends, how wide it is and its color. It also works in scenes where the game normally has it off.
 
-**Fog** controls density, maximum opacity, start distance and color. Density, start distance and color leave the sky unchanged. Custom fog opacity also affects sky fog. **Distant fog** controls a transition layer through its end distance, transition width and color. Enable **Custom distant fog** if the scene normally has this layer off. Distances use game units and are capped at 10,000. The transition width cannot exceed its end distance.
-
-**Disable bloom** removes the glow around bright areas. **Disable fog** removes all fog, including sky fog and distant fog. Each switch suspends its corresponding custom controls.
-
-## Environment Profiles
-
-This release adds an optional mode for **exposure and fog by map, area and Day/Night**. It starts off in a fresh configuration; Realistic enables it with included rules. The existing Image and Bloom & Fog controls remain your global settings. Each rule can change only the controls you choose. Bloom, LUTs, SDR output and other effects keep their existing settings.
-
-1. Enter gameplay, open **Environment Profiles** and turn on **Enable Environment Profiles**. It checks your location once. **Discover map areas** requests another check when needed. **Current location** shows the detected map, area and Day/Night, and lists each control a rule changes there, with its live value and source rule.
-2. The **Rule editor** starts at your detected location; **Edit rule for here** returns it there later. You can also select the **Map**, **Area** and **Time** manually. Choose **All areas** for a whole map and **Any time** for both day and night. The area selector lists detected areas; it does not invent areas from the engine's maximum numbering range.
-3. Choose **Inherit**, **Off** or **Custom** for each control. **Inherit** uses a broader rule or your global settings, shown beside it with its source; **Off** suspends that control's override here; **Custom** uses this rule's values. Exposure mode instead offers **Inherit / Automatic / Fixed**. Fog visibility offers **Inherit / Use game fog / Disable fog**. **Use game fog** keeps fog on for this rule, even when **Disable fog** is on elsewhere. Density, distance and color follow their own settings.
-4. Changes save automatically. **Copy global** creates a complete snapshot of the global exposure and fog controls, including off overrides. **Clear rule** removes the rule being edited. **Saved rules** lists every rule by map with a summary of what it changes; rules that apply to your current location are highlighted. Untick a rule to turn it off without deleting it, **Edit** opens it in the editor and **Delete** removes it from current settings. Saved custom presets keep their own copies. While **Enable Environment Profiles** is off, every rule control is locked.
-5. Save a custom preset to keep all rules, the mode switch and transition duration along with the rest of your look. Realistic enables this mode and replaces the active rules with its included set. Vanilla and Vanilla+ turn it off and clear the active rules. Your saved custom presets keep their own copies.
-
-Priority resolves separately for each control:
-
-| Priority | Rule |
-| --- | --- |
-| 1 | This area + Day or Night |
-| 2 | This area + Any time |
-| 3 | This map + Day or Night |
-| 4 | This map + Any time |
-| 5 | Global settings |
-
-For example, set a map's fog density at **All areas / Any time**, give its night exposure a separate rule, and change only EV in one numbered area. That area will retain the fog and other settings from its less specific rules.
-
-Map labels use Rise's engine identities, matching the `m...` / `v...` convention in the LUT catalog. Quest and village maps are separate; non-contiguous enum values and special map variants remain distinct. The two villages are **Village v01** and **Village v02**. Their rules stay separate even if they share an area number or internal map index. Areas follow the local hunter, including when using a free camera. An area can contain caves and outdoor scenery together, so this mode cannot isolate every cave or camera position automatically.
-
-**Discover map areas** refreshes the current map's area list. Village discovery checks the game's regular area membership; quest discovery reads area sensors under that map's root folder. The list also remembers areas you visit while profiles are detecting your location, using those existing reads. No area searches run continuously. The history is saved in `reframework/data/RiseRehydrated/areas.json`, separately from your settings and presets. An unvisited map offers **All areas** until areas are detected. Areas not loaded in a quest's current scene may only appear after a visit; the list is not guaranteed to include every unloaded area. Older saved rules remain accessible even if their area has not yet been detected.
-
-The LUT catalog records texture paths, not a complete list of gameplay areas. LUTs can be shared across areas or stored under a map's common directory. Environment Profiles therefore keeps its own verified area history and works with LUT replacement off.
-
-Day is **06:00–17:59** and Night is **18:00–05:59**, using Rise's validated stage clock. When no valid clock exists, only **Any time** rules apply. During map or village transfers, or outside Village/Quest gameplay, contextual rules suspend and global settings apply. Custom EV retains its title-screen suspension. Special scenes may use lighting that does not follow their clock.
-
-**Transition** (duration), from 0 to 30 seconds with a 15-second default, fades exposure and fog smoothly when changing area or time of day within a map. Switches, map loads, preset changes and your own edits apply instantly. 0 turns blending off. Fog distances remain capped at 10,000 and transition width stays at or below the end distance.
-
-Location queries run at most five times per second during normal use, using cached metadata and no new hooks or scene scans. Editing rules reuses the cached location. With the mode or mod off, or no supported contextual control that could change an active effect, no periodic location or clock reads run. Explicit location requests run outside the UI and scene hooks. Global settings are never overwritten by contextual values, and fog retains the existing baseline and restoration logic.
-
-See the [environment profile checks](testing/environment.md) for map and area detection, day/night rules and visual transition checks.
+Bloom and fog changes take effect once a scene has loaded. Distances are in game units, up to 10,000, and the transition can't be wider than its end distance.
 
 ## Shadows
 
-**Custom shadow resolution** includes all six game presets: 384, 512, 768, 1024, 2048 and 4096. The mod also supports 3072 and 3584 as intermediate sizes between 2048 and 4096. Higher resolutions use more GPU memory and can reduce performance. The override always pauses in the title screen and cutscenes, using the game's resolution there and resuming your selection during gameplay. Sizes above 2048 resume after two seconds of stable gameplay and game resolution. This avoids an immediate rebuild during the camera handoff. If the game changes resolution while a size above 2048 is active, the override also waits for that value to settle before reapplying. Other resolutions resume immediately. This works independently of Custom exposure and its protection checkbox. If playback detection fails, the override stays suspended until detection recovers.
+For cleaner results, **turn on Dynamic Shadows in the game's graphics settings**. The section shows whether it's on, and a red warning stays visible, even with the section folded, if variance, Shadow tweaks or prebaked shadow removal is active while it's off.
 
-**Custom shadow variance** adjusts filtering from 0.0001 to 0.0015. Lower values reduce the shadow pattern and sharpen edges, but can expose pixelation. **Enable Dynamic Shadows in the game's graphics settings** for cleaner results. The indicator reads that game option, which remains under your control. A red warning remains visible with the Shadows section folded if variance, Shadow tweaks or prebaked shadow removal is active while Dynamic Shadows is off.
+**Disable shadow settings on title screen and cutscenes** is on by default. It uses the game's own shadows on the title screen and during cutscenes. Your shadow settings come back when gameplay resumes, and a custom shadow resolution returns two seconds later. Turn it off to keep your settings in cutscenes too, but high resolutions can lower the frame rate there. If the mod can't detect cutscenes with your REFramework version, your shadow settings stay paused until you turn this option off or update REFramework.
 
-**Disable prebaked scenery shadows** starts off and works independently of Shadow tweaks, variance and resolution. It removes precalculated shadow resources from detected main stage lights. These resources can expose blocky scenery shadows when variance is lowered. Enable **Dynamic Shadows** in the game's graphics settings; removal is suspended when that option is off or cannot be read. The mod restores its captured resource when removal is disabled, but preserves a newer resource supplied by the game.
+**Custom shadow resolution** offers the game's six sizes (384, 512, 768, 1024, 2048 and 4096) plus 3072 and 3584 in between. Bigger shadow maps look more detailed but use more GPU memory and can cost performance. If the game rewrites the resolution itself, the mod waits for it to settle before applying yours again.
 
-This affects only precalculated resources on main stage lights. Some distant shadows can disappear or pop in as you move, because dynamic shadows do not cover every distance. Coverage and GPU cost can vary by map. Check distant scenery after enabling it. The ordinary look presets leave it off, SD Shadows and HD Shadows enable it, and Custom presets save it.
+**Custom shadow variance** controls shadow filtering, from 0.0001 to 0.0015. Lower values clean up the shadow pattern and sharpen edges, but can expose pixelation.
 
-**Shadow tweaks** starts off. It applies only the checked parameters to detected main stage lights. Shadow distances, culling and depth bias start checked; shadow bias and slope bias start unchecked. It redistributes shadow detail between four cascades (detail bands), without adding shadow pixels or cascades. Coverage and performance depend on the scene. Open **Advanced** to enable, disable or edit each parameter independently.
+**Disable prebaked scenery shadows** removes the precalculated shadows on the main lights of each map. Those are what turn blocky when you lower the variance. It needs Dynamic Shadows and pauses while that's off. Some distant shadows can disappear or pop in as you move, because dynamic shadows don't reach every distance, so check far scenery after turning it on. Coverage and GPU cost vary by map. The look presets leave it off; SD Shadows and HD Shadows turn it on.
 
-| Parameter | Default value | Input range | Checked by default |
+### Shadow tweaks
+
+**Shadow tweaks** redistributes shadow detail between the four shadow cascades (bands of detail from near to far), so shadows near the camera get sharper. It doesn't add shadow pixels or cascades, and results depend on the scene. Open **Advanced** to turn each parameter on or off and edit it:
+
+| Parameter | Default | Range | On by default |
 | --- | --- | --- | --- |
-| Shadow distances, Near / Mid / Far / End | 8 / 24 / 64 / 120 | Drag: 0 to 100000; direct entry accepts finite values | Yes, one switch for all four distances |
-| Culling scaler, X / Y / Z / W | 1.0 / 1.0 / 2.0 / 4.0 | 0 to 32 per component | Yes, one switch for all components |
+| Shadow distances, Near / Mid / Far / End | 8 / 24 / 64 / 120 | 0 to 100000 when dragging, any number when typed | Yes |
+| Culling scaler, X / Y / Z / W | 1.0 / 1.0 / 2.0 / 4.0 | 0 to 32 each | Yes |
 | Shadow depth bias | 0.01 | -10 to 10 | Yes |
 | Shadow bias | 0.0 | -10 to 10 | No |
 | Shadow slope bias | 0.0 | -100 to 100 | No |
 
-**Near / Mid / Far / End** set camera-depth boundaries from the closest cascade to the last. These are distances in the game's coordinate system, not guaranteed shadow draw distances. The mod converts them for each light using its native projection and the current camera planes. All four distances must be finite and strictly increasing. A boundary must also stay beyond that light's effective near plane. If conversion fails, that light's distance override is restored and a warning explains why. Values are never silently sorted or shortened. Other checked parameters keep working.
+**Near / Mid / Far / End** are where each cascade ends, measured from the camera in game units. They're not exact shadow draw distances. They must go up from one to the next; if they don't, or a light can't use them, that light keeps the game's distances and a warning explains why. The mod never reorders or shortens your values for you.
 
-Each parameter has its own **Custom** checkbox. Unticking it restores only that property and retains the edited value. Distances and culling each use one switch and one compact four-component field. Every parameter requires the Shadow tweaks master to be on. Turning the master off restores its owned properties and keeps all individual choices. Restoration preserves newer changes from the game or other mods. When every parameter is unchecked, light discovery and parameter reads stop after restoration.
+**Culling** X / Y / Z / W match the four cascades from near to far. The 1 / 1 / 2 / 4 default keeps the game's small-shadow detail in the two nearest bands and thins out tiny shadows in the far ones, where you can barely see them. Some scenes use higher values in vanilla, like 1 / 1 / 8 / 16 in Elgado, so there the default actually keeps more distant detail. Culling decides which objects cast shadows; it doesn't change resolution or coverage.
 
-Ctrl-click to enter a value directly. Scalar sliders and culling use the limits above when edited or loaded. Finite distance entries are retained as entered, including an invalid order, so the warning can identify a bad conversion. These are editing limits, not a guarantee that every value produces useful shadows. Opening the menu does not round saved values. Restoration always uses the captured game value.
+Each parameter has its own checkbox. Unticking one gives the game its value back and remembers yours. Turning **Shadow tweaks** off restores everything it changed and keeps your choices. Ctrl-click a field to type a value. Some local and baked-only shadows may not respond to Shadow tweaks.
 
-Culling's X / Y / Z / W fields correspond to four shadow cascades, from nearest to farthest. The 1 / 1 / 2 / 4 default keeps the game's usual small-shadow detail in the two nearest bands and thins out tiny shadows in the far bands, where they are hard to see. The game itself uses higher values in some scenes, such as 1 / 1 / 8 / 16 in Elgado, where the default keeps more distant detail than vanilla. This changes object culling, not shadow-map resolution or projection coverage.
+### Known issue
 
-**Shadow presets**, between the look presets and Custom presets, apply over your current look:
+Raising the shadow resolution can cause a brief stutter or a lasting frame-rate drop. That includes changing **Custom shadow resolution**, applying HD Shadows and the mod restoring your resolution after a cutscene. If the drop doesn't go away, Alt+Tab to another window that fills the screen (a maximized browser, for example) and come back to Rise. Switching to a smaller window doesn't seem to fix it.
 
-- **SD Shadows** enables Shadow tweaks and its three base checkboxes with the defaults above, enables prebaked shadow removal and variance at 0.0006, and disables Custom shadow resolution so the game controls resolution. The saved resolution number is kept for manual use later.
-- **HD Shadows** enables the same three base checkboxes and Shadow tweaks defaults, enables prebaked shadow removal, variance at 0.00035 and Custom shadow resolution at 3584. It can use more GPU time and memory.
+## Visibility & Glow
 
-These buttons preserve all other settings, including optional shadow bias overrides. The ordinary Vanilla, Vanilla+ and Realistic presets retain their existing shadow settings and keep Shadow tweaks off. Custom presets save the complete shadow configuration with the rest of your look. Local and baked-only shadows may not respond to Shadow tweaks.
+### Proximity fade
 
-## Visibility and glow
+Rise fades things out when the camera gets close. These options stop that:
 
-**Proximity fade** has four controls, all limited to camera proximity:
-
-- **Disable scenery fade** keeps scenery visible near the camera and starts on.
+- **Disable scenery fade** keeps scenery visible when the camera or a monster gets close to it. It's on by default.
+  - **Include situational fades** also keeps scenery visible during fights. In combat, the game fades large scenery near the camera, such as the Jungle's giant trees. Turn this off if you'd rather let it fade so it doesn't block your view.
 - **Disable hunter fade** covers your hunter, other hunters and quest followers.
-  - **Apply only to your hunter** limits Hunter to your own character. It appears while Hunter is on. Turning Hunter off retains this choice without applying it or querying the character owner.
+  - **Apply only to your hunter** keeps only your own hunter visible; the others fade as usual.
 - **Disable buddy fade** covers Palicos and Palamutes.
-- **Disable NPC fade** covers village non-player characters.
+- **Disable NPC fade** covers village characters.
 
-Hunter, Buddy, NPC and the self-only suboption start off. With Hunter enabled and self-only off, owner classification is skipped. With self-only on, the hook checks whether the hunter is yours. The controls also work in photo mode. The game can still hide characters during actions and events, and village characters at a distance.
+The game can still hide characters during some actions and events, and village characters at a distance. These options also work in photo mode. Turning off fading doesn't stop the camera from going inside a model, so combine them with a short camera distance carefully. Vanilla+ and Realistic turn on scenery and hunter fade for everyone; Vanilla turns all of them off.
 
-All choices save in current settings and custom presets. Vanilla+ and Realistic [WIP] enable Hunter with self-only off, keeping all hunters and quest followers visible near the camera; Buddy and NPC stay off. Vanilla turns every fade override off. Shadow presets retain your choices. Availability and error messages use the internal route names **Hunter**, **Buddy** and **Village NPC**.
+### Status buff glow
 
-Removing fading does not prevent the camera from entering or clipping a model. Compare each character control on its own before combining it with a short camera distance. The character controls need in-game validation, especially followers, mounted Palamutes and event transitions.
+**Custom status buff glow** adjusts the glow from attack and defense buffs separately for **Your hunter**, **Other hunters**, **Followers**, **Palico** and **Palamute**. Tick a category and set its intensity; 0 removes the glow and unticked categories keep the game's glow. Buff glow on weapons goes too, but weapon mechanics such as Demon Mode, hammer charges and Wyvern's Fire keep their effects. Colors update as the game runs.
 
-**Custom status buff glow** controls attack/defense buff glow separately for your hunter, other hunters, followers, Palicos and Palamutes. Select a category and adjust its intensity: 0 removes its buff glow. Unchecked categories remain unchanged. Buff contributions on weapons can also be removed, while weapon mechanics such as Demon Mode, hammer charges and Wyvern's Fire retain their effects. Let the game run to refresh colors.
+### Gathering glow
 
-**Custom gathering glow** adjusts gathering points and wildlife using the same highlight control. Intensity 0 removes the glow. Guide particles remain visible. Wildlife using other highlight systems is unaffected.
+**Custom gathering glow** dims the highlight on gathering points and on wildlife that uses the same effect. 0 removes it. Guide particles stay visible, and wildlife with other highlights isn't affected.
 
-## Camera controls
+### Fill light
 
-Open **Camera** and enable **Custom field of view**, **Custom camera distance**, or both. Each has an optional global control and an independent choice for every supported situation. Both features and both global switches start off; situation selectors start at **Global**, which uses vanilla while its global switch is off.
+**Custom character fill light** adjusts the soft light the game adds to hunters, Buddies and village NPCs so they stand out from the scenery. Its strength changes with the area and time of day, and in some places, like the Jungle by day, the game already turns it off. **Fill light intensity** goes from 0, which removes it, to 2, which doubles it.
 
-| Mode | Behavior |
+## Environment Profiles
+
+Environment Profiles give each map, area and time of day its own exposure and fog. Your regular Image and Bloom & Fog settings stay as the fallback everywhere else. A rule only changes the controls you choose; LUTs, bloom, SDR output and everything else keep their usual settings. It starts off, and Realistic turns it on with its own set of rules.
+
+1. In gameplay, open **Environment Profiles** and turn on **Enable Environment Profiles**. **Current location** shows your map, area and Day or Night, and lists what the rules change there and which rule each value comes from. **Discover map areas** checks for areas again if the list looks incomplete.
+2. The **Rule editor** starts at your current location, and **Edit rule for here** brings it back later. You can also pick a **Map**, **Area** and **Time** yourself. **All areas** covers a whole map and **Any time** covers both day and night.
+3. Set each control to **Inherit**, **Off** or **Custom**. **Inherit** uses a broader rule or your global settings, shown next to it with where it comes from. **Off** turns that override off here. **Custom** uses this rule's own value. Exposure mode offers **Inherit / Automatic / Fixed**, and fog visibility offers **Inherit / Use game fog / Disable fog**; **Use game fog** keeps fog on here even if you disabled it elsewhere.
+4. Changes save on their own. **Copy global** fills the rule with your current global exposure and fog. **Clear rule** removes the rule you're editing. **Saved rules** lists every rule by map with a summary, highlighting the ones that apply where you are. Untick a rule to turn it off without deleting it, **Edit** opens it and **Delete** removes it.
+
+When several rules could apply, each control uses the most specific one:
+
+| Priority | Rule |
 | --- | --- |
-| Global | Follow the global value for this control. With that global switch off, use the game's value. |
-| Vanilla | Always use the game's value here, even with the global switch on. |
-| Custom | Use this situation's own slider, taking priority over the global value. |
+| 1 | This area, Day or Night |
+| 2 | This area, Any time |
+| 3 | This map, Day or Night |
+| 4 | This map, Any time |
+| 5 | Your global settings |
 
-Each camera control keeps its global settings visible and groups its per-situation choices in **Situation overrides**, folded by default. Opening or closing that group does not change which overrides apply. Situation rows use the same layout as the Environment Profiles rule editor: the situation name, a mode selector and the inherited value beside it when space allows. Custom sliders sit below their selector. Narrow windows stack the fields.
+So you can set a map's fog at **All areas / Any time**, give its nights a different exposure, and change only EV in one area. That area still gets the fog from the broader rule.
 
-The global value is inherited when the camera updates; it does not overwrite the stored custom values. A Custom selection remains independent even when its number happens to match the global value. FOV and distance resolve separately, so you can combine global FOV with vanilla distance or any other pair.
+**Transition duration**, from 0 to 30 seconds (15 by default), blends exposure and fog when you move to another area or the time of day changes. Turning things on or off, loading a map, applying a preset or editing a value applies instantly. 0 turns blending off.
 
-**Global field of view** and the custom FOV sliders set the **base vertical angle**, from 20 to 120 degrees. These are not horizontal FOV values. The game's own zoom effects still apply, so the final angle can differ from your selected base.
+A few things to know:
 
-**Global camera distance** and custom distance sliders multiply the **base depth**, from **0.25x to 3.00x**. **1.00x** keeps the distance calculated by the game, including your normal camera setting. Lower values move closer and higher values move farther away. This is a multiplier, not the number used by the game's distance slider. Height follows the native distance curve for the current camera action and its normal or Palamute calibration. The mod adds only the difference in that curve; it does not scale the character/action height or shoulder offset. The curve can extend beyond the game's normal distance-option range. Actions that skip the native height adjustment continue to skip it. Motion offsets retain their normal inputs. The engine still handles camera smoothing and collision, so an obstruction can prevent the camera from reaching your requested distance.
+- Day is **06:00 to 17:59** and Night is **18:00 to 05:59**, using the game's clock. Until the time is known, only **Any time** rules apply. Villages are always daytime in Rise.
+- Maps use the game's internal names, the same `m...` and `v...` codes as the LUT catalog. Villages and quests are separate maps, and the two villages are **Village v01** and **Village v02**.
+- Areas follow your hunter, even with a free camera. One area can mix caves and open scenery, so a rule can't always isolate a single cave.
+- The area list grows as you visit areas. In quests, areas that aren't loaded yet may only appear after you've been there. Rules for areas you haven't found yet are still kept.
+- During map transfers and outside village or quest gameplay, rules pause and your global settings apply. Some special scenes use lighting that doesn't follow the clock.
+- Save a custom preset to keep your rules with the rest of your look. Vanilla and Vanilla+ turn Environment Profiles off and clear the current rules; Realistic replaces them with its own.
 
-| Group | Independent situations |
+## Camera
+
+Open **Camera** and turn on **Custom field of view**, **Custom camera distance** or both. Each has an optional global value and its own choice for every supported situation. Everything starts off.
+
+| Mode | What it does |
 | --- | --- |
-| On foot | Weapon sheathed, Weapon drawn, Aiming. |
-| Palamute | Riding, sprint, drift, climbing. |
-| Other gameplay | Wyvern riding, traversal skills, special weapon moves, bowgun snipe mode, crouching, fishing, siege weapons. |
+| Global | Uses the global value. If the global switch is off, the game decides. |
+| Vanilla | Always lets the game decide here, even with the global switch on. |
+| Custom | Uses this situation's own value, ignoring the global one. |
 
-**Weapon sheathed** and **Weapon drawn** follow the hunter's weapon state; they do not detect whether a monster is in combat. Special situations use the game's camera actions. Unrecognized actions retain the original FOV and distance, including when a global control is on. **Current camera situation**, at the top of each open **Situation overrides** group, names the recognized situation while that control's camera calculation runs.
+The situations are grouped under **Situation overrides**, folded by default. Field of view and distance are separate, so you can mix them however you like. **Current camera situation**, at the top of each open group, shows which situation the game is in right now.
 
-Each adjustment runs during the current gameplay player camera's native calculation and restores its temporary input before returning. Title screens, cutscenes and other camera types, including photo and character previews, are excluded. Scripted fixed FOV remains unchanged. No shared camera resources, screen-space UI settings or saved game camera options are edited.
+| Group | Situations |
+| --- | --- |
+| On foot | Weapon sheathed, Weapon drawn, Aiming |
+| Palamute | Palamute riding, sprint, drift, climbing |
+| Other gameplay | Wyvern riding, traversal skills, special weapon moves, bowgun snipe mode, crouching, fishing, siege weapons |
 
-Only current settings save the camera controls, including both global controls, every situation mode and inactive custom values. Every preset preserves your current field of view and camera distance, including custom presets saved by an older version. Camera values are excluded when saving or reading custom presets. The earlier FOV checkbox choices load as Custom when checked, or Global when unchecked, with their numbers retained. Turning a feature or the mod off returns to the game's behavior on its next normal camera update. An inactive feature performs no runtime SDK reads after pending restoration, including when every situation is Vanilla. Native calibration is used only for the matching camera, scene and action. Until a matching conversion is observed, distance changes depth only. A reported calibration API error also leaves depth and the independent field of view control usable.
+**Weapon sheathed** and **Weapon drawn** follow your weapon, not whether you're in a fight. Anything the mod doesn't recognize keeps the game's camera.
 
-Extreme angles and distances still need in-game checking for clipping, reticles, world markers and camera transitions. If an animated zoom produces an invalid projection angle, that situation returns to vanilla until its value or source changes, or its override is turned off. The menu shows the error details.
+**Field of view** sets the camera's base vertical angle, from 20 to 120 degrees. It's not horizontal FOV, and the game's own zoom effects still apply on top.
 
-## Settings, restoration and uninstall
+**Camera distance** multiplies the game's distance, from **0.25x to 3.00x**. **1.00x** is the game's distance, including your in-game Camera Distance option. Lower values bring the camera closer and higher values move it away. It's a multiplier, not the number from the game's distance slider. Camera height follows the game's own curve where it can, and walls and obstacles still push the camera in.
 
-All saved data is stored in `reframework/data/RiseRehydrated/`. REFramework creates the folder when the mod first saves a file. `settings.json` stores current settings and environment rules; `presets.json` stores custom presets; `lut_catalog.json` remembers up to 512 distinct LUT file paths; `areas.json` remembers detected areas by map.
+**Use Lower camera curve** brings the camera closer at the low end of the game's Camera Distance option, on foot, on a Palamute and while Wyvern Riding. On foot it also sits lower. While you aim a Wiredash, the camera's pivot moves to the side so your hunter blocks less of the reticle. Custom distance multipliers apply on top.
 
-At script startup, the mod automatically imports the older filenames below when the corresponding file in `reframework/data/RiseRehydrated/` is absent. It validates the imported values and saves them to the new path. The original files stay untouched. Each file imports independently; existing current files take priority and are never merged with old data by the import.
+Field of view and distance only change the gameplay camera. The title screen, cutscenes, photo mode and character previews keep their framing. Camera settings save only in your current configuration and never in presets. Turning a feature off gives the camera back to the game on its next update. Extreme values can still cause clipping or odd framing in some moments; if a zoom effect produces an invalid angle, that situation goes back to the game's camera until you change its value, and the menu shows the error.
 
-| Previous filename in `reframework/data/` | New filename in `reframework/data/RiseRehydrated/` |
+## Saved data and uninstalling
+
+Everything the mod saves lives in `reframework/data/RiseRehydrated/`:
+
+| File | What it holds |
+| --- | --- |
+| `settings.json` | Your current settings and Environment Profiles rules. |
+| `presets.json` | Your custom presets. |
+| `lut_catalog.json` | The game LUTs the catalog has discovered (up to 512). |
+| `areas.json` | The areas discovered for each map. |
+
+Coming from 1.1.0, the mod imports your old files automatically the first time you launch the game, as long as the new file doesn't exist yet. The old files are left untouched:
+
+| 1.1.0 file in `reframework/data/` | New file in `reframework/data/RiseRehydrated/` |
 | --- | --- |
 | `RiseRehydrated.json` | `settings.json` |
 | `RiseRehydrated_Presets.json` | `presets.json` |
 | `RiseRehydrated_LUTCatalog.json` | `lut_catalog.json` |
 | `RiseRehydrated_Areas.json` | `areas.json` |
 
-If neither a current file nor usable older data is available, settings and presets start from defaults. LUT and area histories rebuild as they are detected. If an import cannot be saved, its values remain active for the session and the REFramework log explains the failure. The original file remains available for recovery.
+**Something looks wrong?** Turn off **Enable mod** to get the game's visuals and camera back for a moment, or choose **Vanilla** to reset the look while keeping your camera. When the mod restores a value, it respects newer values written by the game or other mods. If you use other mods that touch the same settings, test without them. If a red error appears, open **Error details** and check the REFramework log.
 
-To temporarily restore the game's visuals and camera behavior, turn off **Enable mod** and let normal game updates resume briefly. Choosing **Vanilla** resets the look while preserving your camera settings. The mod preserves newer values written by the game or other mods when restoring its overrides. Disable other mods that control the same settings when troubleshooting a conflict. If a red error appears, expand **Error details** and check the REFramework log.
+**To uninstall**, disable the mod in Fluffy Mod Manager, or close the game and remove:
 
-To uninstall, close the game and remove `RiseRehydrated.lua` and the `RiseRehydrated` module folder from `reframework/autorun/`, plus `natives/STM/rise_rehydrated/` and `reframework/fonts/RiseRehydrated/`. The saved data folder, `reframework/data/RiseRehydrated/`, can be removed separately.
+- `reframework/autorun/RiseRehydrated.lua`
+- `reframework/autorun/RiseRehydrated/`
+- `reframework/fonts/RiseRehydrated/`
+- `natives/STM/rise_rehydrated/` (your custom LUTs live here too, so keep a copy if you want them)
+
+To also delete your settings, presets and catalog, remove `reframework/data/RiseRehydrated/`. If you came from 1.1.0, you can delete its old files in `reframework/data/` as well.
 
 ## Credits
 
-Built with [REFramework](https://github.com/praydog/REFramework) and its official [Lua and ImGui documentation](https://refdocs.praydog.com/api/imgui.html). The optional Lower camera curve uses the curve values from UberGrainy's [Closer Minimum Camera Distance](https://www.nexusmods.com/monsterhunterrise/mods/254) (Lower version).
+Built with [REFramework](https://github.com/praydog/REFramework) and its official [Lua and ImGui documentation](https://refdocs.praydog.com/api/imgui.html). The title uses Reggae One, under its [SIL Open Font License](../reframework/fonts/RiseRehydrated/OFL.txt). The optional Lower camera curve uses the curve values from UberGrainy's [Closer Minimum Camera Distance](https://www.nexusmods.com/monsterhunterrise/mods/254) (Lower version).

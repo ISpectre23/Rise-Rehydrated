@@ -1,41 +1,69 @@
-# Rise Rehydrated
+<p align="center">
+  <img alt="Rise Rehydrated" src="https://www.dropbox.com/scl/fi/3f2e79gk69b98ctpq9svo/rise-rehydrated-monhun-full.svg?rlkey=m36wxmxjpl8bwp36b19i3xsnm&st=p37d65zg&raw=1" width="890">
+</p>
 
-Visual customization for Monster Hunter Rise through [REFramework](https://github.com/praydog/REFramework). Adjust the game's native color grading, image controls and visual effects. Settings save automatically, and five custom presets can store complete looks.
+<p align="center"><i>Make the view your own.</i></p>
 
-The latest release is **1.2.0**, available on [Nexus Mods](https://www.nexusmods.com/monsterhunterrise/mods/3993). This repository also contains the 1.3 work in progress. See the [changelog](CHANGELOG.md) for released changes and the [user guide](docs/USER_GUIDE.md) for every control.
+Rise Rehydrated is a native visual customization mod for Monster Hunter Rise. It gives you direct control over the game's own visuals, from color grading and fog to shadows and camera, and comes with ready-made **Vanilla+** and **Realistic** looks if you'd rather not touch a single slider.
 
-## Features
+Everything runs through [REFramework](https://github.com/praydog/REFramework) and the game's own rendering. No ReShade, no external shaders.
 
-- LUT (lookup table) color grading, with included grades, custom files and overrides for individual game LUTs.
-- Sharpening, contrast and exposure, plus gamma and brightness for SDR (standard dynamic range).
-- Bloom, fog colors and distances, shadow resolution, filtering and adjustable Shadow tweaks.
-- Separate proximity fade controls for scenery, hunters, buddies and village characters, with an optional restriction to your hunter, plus status buff and gathering glow controls.
-- Exposure and fog profiles by map, area and day/night.
-- Field of view and camera distance controls, with global values and overrides by gameplay situation.
-- Vanilla, Vanilla+, Realistic [WIP], SD Shadows, HD Shadows and five custom presets.
+Just Rise, with fewer bad decisions.
+
+## Download
+
+Get the latest version from [Releases](https://github.com/ISpectre23/Rise-Rehydrated/releases) or from [Nexus Mods](https://www.nexusmods.com/monsterhunterrise/mods/3993). It's the same package in both places.
+
+The `main` branch always matches the latest release. `dev` is where the next version is being worked on, so expect it to be unfinished.
+
+## What you can change
+
+- **Color grading:** replace the game's LUTs with Neutral, three Color boost grades or your own, everywhere or one game LUT at a time.
+- **Image:** sharpening, contrast and exposure, plus gamma and brightness in SDR.
+- **Bloom and fog:** turn them off, or tune intensity, density, distances and colors.
+- **Environment Profiles:** different exposure and fog for each map, area and time of day, with smooth transitions.
+- **Shadows:** resolution and filtering, Shadow tweaks for sharper shadows near the camera, and removal of the game's blocky prebaked scenery shadows.
+- **Visibility and glow:** keep scenery, hunters, Buddies and village NPCs from fading when the camera gets close, and dim or remove buff glow, gathering glow and the fill light on characters.
+- **Camera:** field of view and camera distance, globally or for specific situations.
+- **Presets:** Vanilla, Vanilla+, Realistic [WIP], SD and HD Shadows, plus five slots for your own looks.
+
+Every control is explained in the [user guide](docs/USER_GUIDE.md), and hovering over it in game shows a short description.
 
 ## Installation
 
-1. Install REFramework for Monster Hunter Rise.
-2. Close Rise and extract a packaged build into the game's directory, keeping the `reframework` and `natives` folders.
-3. In REFramework, enable **LooseFileLoader > Enable Loose File Loader** for Color boost and custom LUT files. Neutral uses a LUT already in the game.
-4. Open **Script Generated UI > Rise Rehydrated**.
+You need [REFramework](https://github.com/praydog/REFramework-nightly/releases) for Monster Hunter Rise. [Fluffy Mod Manager](https://www.nexusmods.com/site/mods/818) is optional, but it makes installing and removing the mod painless.
 
-When updating from 1.1.0 or an earlier preview, close the game and extract the new package over the existing installation, replacing its files. Older helper Lua files inside `reframework/autorun/RiseRehydrated/` are no longer loaded and do not need to be deleted. Keep only one `RiseRehydrated.lua` entry script directly in `autorun`; do not leave renamed backup copies there. Saved data stays in place.
+**With Fluffy Mod Manager:** drag the ZIP into Fluffy Mod Manager, enable Rise Rehydrated under **Manage Mods** and launch the game.
 
-LUT replacement works in SDR and HDR (high dynamic range). Custom SDR gamma and brightness are restricted to SDR. Environment Profiles are included in 1.2.0.
+**Manually:** extract only the `reframework` and `natives` folders into your Monster Hunter Rise folder, next to the game's executable (`...\steamapps\common\MonsterHunterRise`). Overwrite files if asked, then launch the game.
 
-To make your own grading, export **Monster Hunter Rise (.tex.28)** from [ReShade LUT Baker](https://github.com/ISpectre23/ReShade-LUT-Baker). Put the file in `natives/STM/rise_rehydrated/custom_lut/` in the game and refresh the custom LUT library. The user guide explains selection, presets and texture-cache behavior.
+Then, in game:
+
+1. To use the Color boost grades or your own LUTs, open **REFramework > LooseFileLoader** and turn on **Enable Loose File Loader**.
+2. Open **REFramework > Script Generated UI > Rise Rehydrated**.
+
+That's it. To update, close the game and install the new version over the old one; your settings stay where they are. To uninstall, disable the mod in Fluffy Mod Manager, or remove the files listed in the [user guide](docs/USER_GUIDE.md#saved-data-and-uninstalling).
+
+## Custom LUTs
+
+Make your grading in ReShade, export it from [ReShade LUT Baker](https://github.com/ISpectre23/ReShade-LUT-Baker) as **Monster Hunter Rise (.tex.28)**, drop the file into `natives\STM\rise_rehydrated\custom_lut\` and pick it in the LUT Manager. The [user guide](docs/USER_GUIDE.md#custom-luts) has the details, and the [step-by-step guide on Nexus](https://www.nexusmods.com/monsterhunterrise/articles/265) walks you through it with screenshots, from installing ReShade to sharing your look.
+
+## Compatibility
+
+- **Don't combine it with mods that replace Rise's original LUT files**, such as Disable LUT or Disable Colorgrading LUT. The presets and the LUT Manager expect the game's own LUTs to be there.
+- Other REFramework mods that change the same values, like a field of view or camera mod, will fight over them. If something behaves strangely, test without other graphics, post-processing or camera mods.
+- HDR works with the LUT Manager and most settings. SDR gamma and brightness pause on their own while the game outputs HDR.
+- When you turn something off, the mod hands the value back to the game instead of forcing it forever. Your save data is never touched.
 
 ## Documentation
 
-- [User guide](docs/USER_GUIDE.md): menu, presets, LUTs, environment profiles, saved data and uninstall.
-- [Development](docs/DEVELOPMENT.md): project structure, dependencies, tests and packaging.
-- [Manual checks](docs/testing/README.md): comparisons to perform in Rise.
+- [User guide](docs/USER_GUIDE.md): every control, the presets, saved data and uninstalling.
+- [Development](docs/DEVELOPMENT.md): project layout, dependencies, tests and packaging.
+- [Manual checks](docs/testing/README.md): comparisons to run in game.
 
 ## Development
 
-The source folders follow the installation layout. `reframework/` contains the Lua script, modules and title font; `natives/` contains the included LUTs. `tests/` contains the behavior suite and generated fixtures. `tools/` contains packaging and API-contract checks.
+The source folders follow the installation layout. `reframework/` holds the Lua script, its modules and the title font; `natives/` holds the included LUTs. `tests/` contains the behavior suite and its fixtures, and `tools/` the packaging and API-contract checks.
 
 Create a Python environment, install `requirements-dev.txt` and run:
 
@@ -44,12 +72,16 @@ python tests/run_tests.py
 python tools/package_mod.py
 ```
 
-Builds are written to `dist/`. Local research, original dumps and reference downloads are kept in `archive/`. Both folders are excluded from Git.
+The packager compiles the Lua files with a Lua 5.4 `luac`; [DEVELOPMENT.md](docs/DEVELOPMENT.md) explains how to set it up and the other build modes. Builds go to `dist/`. Local research, original dumps and reference downloads live in `archive/`. Both folders stay out of Git.
+
+## How it's made
+
+Rise Rehydrated is developed with the assistance of AI coding tools under my direct supervision. I direct the research into the game's rendering systems, design the features and guide how they're implemented. I personally review the code, test changes in game and decide what makes it into each release. AI helps with research and coding, but the creative vision, technical direction, quality standards and final decisions are mine.
 
 ## Credits
 
-Built with REFramework and its [official documentation](https://refdocs.praydog.com/). The title uses Reggae One, distributed with its [SIL Open Font License](reframework/fonts/RiseRehydrated/OFL.txt). The optional Lower camera curve uses the curve values from UberGrainy's [Closer Minimum Camera Distance](https://www.nexusmods.com/monsterhunterrise/mods/254) (Lower version).
+Built with [REFramework](https://github.com/praydog/REFramework) and its [official documentation](https://refdocs.praydog.com/). The title uses Reggae One, distributed with its [SIL Open Font License](reframework/fonts/RiseRehydrated/OFL.txt). The optional Lower camera curve uses the curve values from UberGrainy's [Closer Minimum Camera Distance](https://www.nexusmods.com/monsterhunterrise/mods/254) (Lower version).
 
 ## License
 
-Rise Rehydrated is source-available under the [MIT License with the Commons Clause](LICENSE). You can use, modify and share it for free, but you can't sell it or a product or service whose value comes substantially from it. The title font keeps its own license.
+Rise Rehydrated is source-available under the [MIT License with the Commons Clause](LICENSE). You can use, modify and share it for free, but you can't sell it, or a product or service whose value comes substantially from it. The title font keeps its own license.
