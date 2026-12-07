@@ -1,5 +1,5 @@
 <p align="center">
-  <img alt="Rise Rehydrated" src="https://www.dropbox.com/scl/fi/3f2e79gk69b98ctpq9svo/rise-rehydrated-monhun-full.svg?rlkey=m36wxmxjpl8bwp36b19i3xsnm&st=p37d65zg&raw=1" width="890">
+  <img alt="Rise Rehydrated" src="docs/images/logos/monhun/rise-rehydrated-monhun-full.svg" width="890">
 </p>
 
 <p align="center"><i>Make the view your own.</i></p>
@@ -84,4 +84,4 @@ Built with [REFramework](https://github.com/praydog/REFramework) and its [offici
 
 ## License
 
-Rise Rehydrated is source-available under the [MIT License with the Commons Clause](LICENSE). You can use, modify and share it for free, but you can't sell it, or a product or service whose value comes substantially from it. The title font keeps its own license.
+Rise Rehydrated is source-available under the [MIT License with the Commons Clause](LICENSE). You can use, modify and share it for free, but you can't sell it, or a product or service whose value comes substantially from it. The title font keeps its own license. The Rise Rehydrated name and logos aren't covered: you can use them to talk about the mod or link to it, and that's it.
