@@ -7,68 +7,195 @@ reframework/     Lua script, modules and title font
 natives/         Included LUTs and the custom LUT folder instructions
 tests/           Lua behavior suites and generated TEX fixtures
 tools/           Packager and optional API-contract checker
-docs/            User guide and development/manual test documentation
+docs/            User guide, development notes, manual checks and logos
 modinfo.ini      Fluffy Mod Manager metadata
 thumbnail.png    Image referenced by modinfo.ini
 dist/            Generated packages, ignored by Git
 archive/         Local research and historical files, ignored by Git
 ```
 
-Keep the runtime folders in this layout. REFramework's module imports, font path and resource paths depend on it. User settings and presets are not source files; they are generated in the game's `reframework/data/RiseRehydrated/` folder.
+Keep the runtime folders in this layout: REFramework's `require` paths, the title font path and the resource paths depend on it. Settings and presets aren't source files. The mod creates them in the game's `reframework/data/RiseRehydrated/` folder.
 
-## Module responsibilities
+## How the script runs
 
-`RiseRehydrated.lua` loads settings and modules, coordinates update/reset order and handles menu actions. Effect implementation belongs to the modules below.
+REFramework only runs Lua files placed directly in `autorun`. `RiseRehydrated.lua` is the only one there, and it loads the files in `autorun/RiseRehydrated/` with `require`, so keep that entry filename. A helper file that a newer version renamed stays on disk after an overwrite install, but nothing loads it. See REFramework's [script loader](https://github.com/praydog/REFramework/blob/master/src/mods/ScriptRunner.cpp#L1354-L1381).
 
-| Module | Responsibility |
+`RiseRehydrated.lua` loads the settings, then each module inside `pcall`. If a module can't load, for example because a game type is missing, an inactive stand-in takes its place, the error goes to the REFramework log and the menu, and everything else keeps working. Load new modules the same way. The effects live in the modules; the main script coordinates them and handles menu actions.
+
+Every rendered frame (`BeginRendering`) runs in this order:
+
+1. Write the settings if a delayed save is due.
+2. Retry pending image restorations, then pending scenery and proximity fade restorations.
+3. Update Environment Profiles, then the image controls, which use the values the profiles produce.
+4. Update status buff glow, camera, sharpening, bloom and fog, LUTs, shadows, Shadow tweaks, gathering glow, the character fill light and the LUT catalog.
+
+Each update runs inside `pcall`, and each kind of error is logged once. Once a script reset starts, only steps 1 and 2 and the image update keep running.
+
+When scripts are reset, image writes stop first, then every module restores what it changed, and the SDR output (gamma and brightness) is restored last. Keep this order when changing the lifecycle.
+
+## Modules
+
+| Module | What it does |
 | --- | --- |
 | `settings.lua` | Defaults, limits, presets and validation. |
-| `persistence.lua` | Saved-data loading, legacy imports and deferred settings writes. |
-| `menu.lua` | UI layout, view state and actions. |
-| `image.lua` | Scene contrast, exposure, exposure mode, tonemapping bypass and SDR output. |
-| `scene_protection.lua` | Title/cutscene eligibility shared by custom exposure and shadow resolution. |
-| `sharpening.lua` | Native sharpening and its algorithm selection. |
-| `atmosphere.lua` | Bloom and fog controls and restoration. |
+| `persistence.lua` | Loading saved data, importing older files and delayed settings writes. |
+| `menu.lua` | Menu layout, view state and actions. |
+| `image.lua` | Contrast, exposure, exposure mode, tonemapping bypass, and gamma and brightness in SDR. |
+| `scene_protection.lua` | Detects the title screen and cutscenes for Custom exposure and the shadow settings. |
+| `sharpening.lua` | Sharpening strength and algorithm. |
+| `atmosphere.lua` | Bloom and fog. |
 | `lut.lua` | LUT replacement, resource ownership and restoration. |
-| `lut_catalog.lua` | Detected original LUT paths and grouping. |
-| `custom_luts.lua` | Custom-file discovery and TEX validation. |
-| `environment.lua` | Contextual rules, effective values and transitions. |
-| `environment_areas.lua` | Observed areas, explicit discovery and persisted history. |
-| `interval.lua` | Elapsed-time discovery deadlines and bounded retries when the clock is unavailable. |
-| `shadows.lua` | Resolution, variance and resolution suspension/resumption. |
-| `shadow_tweaks.lua` | Shared main-light inventory and per-light cascade distance, culling and bias overrides. |
-| `prebaked.lua` | Precalculated shadow resource ownership, removal and conditional restoration. |
-| `scenery_fade.lua` | Scenery proximity fade. |
-| `hooks.lua` | First-use registration, the installation barrier and native-callback activation state. |
-| `managed.lua` | Cached generic managed-object API functions; retains the original access path if a binding is unavailable. |
-| `character_fade.lua` | Independent hunter, buddy and village NPC proximity fade; optional local-hunter filtering. |
-| `buff_glow.lua` | Scoped status-buff glow filtering. |
-| `gather_glow.lua` | Gathering-material glow and tracked controllers. |
-| `camera.lua` | Global/contextual field of view and camera distance/height. |
+| `lut_catalog.lua` | The game's original LUT paths, grouped for the LUT Manager. |
+| `custom_luts.lua` | Finding custom LUT files and validating them. |
+| `environment.lua` | Environment Profiles: rules, the values they produce and transitions. |
+| `environment_areas.lua` | Area detection and the saved list of discovered areas. |
+| `interval.lua` | Time-based scan schedules, with a frame-count fallback when the clock is unavailable. |
+| `shadows.lua` | Shadow resolution and variance, and their pause on the title screen and in cutscenes. |
+| `shadow_tweaks.lua` | The shared main-light list and per-light cascade distances, culling and bias. |
+| `prebaked.lua` | Removing and restoring prebaked scenery shadows. |
+| `scenery_fade.lua` | Scenery fade near the camera. |
+| `stage_dissolve.lua` | Situational scenery fades. |
+| `character_fade.lua` | Hunter, Buddy and village NPC fade near the camera, optionally only for your hunter. |
+| `character_fill.lua` | The character fill light. |
+| `buff_glow.lua` | Status buff glow. |
+| `gather_glow.lua` | Gathering point glow. |
+| `camera.lua` | Field of view, camera distance and height, and the Lower camera curve. |
+| `hooks.lua` | Registering hooks on first use and tracking whether they're active. |
+| `managed.lua` | Cached managed-object functions. |
 
-LUT replacement targets ColorCube 0, 1 and 2. Any replacement verifies native resource identity on every application; restoration keeps its readback verification. Unchanged Vanilla selections skip renderer readback only after a successful check and while no replacement or restoration is pending. Selection, engine scene, source, corrector, holder and Resource* changes require another check. Engine scene identity is read only for Vanilla applications that can seed or reuse a verified snapshot. Snapshots store its numeric address rather than retaining the scene wrapper. Replacement applications and idle updates do not query it. If scene identity is unavailable, continuous verification is retained. Discovery and path rules still run. The status says "Vanilla LUTs retained." because it does not certify the renderer every frame in that state.
+## Rules for changing game values
 
-Source snapshots belong to each hook invocation, including nested calls. The holder-type cache uses weak keys and never caches resource pointers for borrowed holders. Replacement identities are retained only for resources owned by the manager. Full verification reads the original pointer after the native getter, so a holder repointed by that getter cannot hide a mismatch. LUT invocation snapshots store holders in positions 1–3 and their Resource* in positions 4–6 of one private table. Sparse slots retain their positions. Change and backup tables exist only when a replacement is assigned. The completed context becomes its restoration record; it drops the previous Vanilla record link after checking, so records cannot form a chain. No invocation pool is shared with nested calls.
+These rules apply to every module that writes to the game. The tests enforce most of them, and REFramework's [best practices](https://refdocs.praydog.com/api/general/best-practices.html) explain why they matter.
 
-Readback diagnostics retain numeric addresses and resource IDs. The textual `original`, `actual`, `expected_resource` and `actual_resource` fields are generated on access through a shared metatable; they are not stored or enumerated fields. Diagnostic readers should use those properties or the underlying numeric fields explicitly. Each full verification still starts a new snapshot, so a failed application can retain its rejected result through rollback and reset.
+- **Own only what you change.** Record the original value before the first write and restore only values the mod wrote. If the game, or another mod, writes a newer value in the meantime, that value wins and stays.
+- **Check by reading back.** A write or a restoration only counts once reading the value back returns what was written.
+- **Retry failed restorations.** They stay queued and retry in order, with a limit per frame (64 fields per rendering callback for scenery fade), even while the feature is off.
+- **Off means idle.** A feature that's off, with nothing left to restore, does no work: no SDK reads and no argument conversion. While it's on, read the game's values on every update, because the game can change them at any time, and only write when a value differs from the target.
+- **Don't carry game objects between frames.** Read scene objects, field values and resource pointers fresh. Caches may only hold type metadata and values derived from settings. The one exception is a resource the mod created itself, such as a replacement LUT.
+- **Replace, don't edit.** Don't modify a value that a pending restoration still points to; create a new one. Fog colors are replaced when their RGB changes for this reason.
+- **Avoid per-frame garbage.** Tables, closures and strings created every frame are the main performance cost in active paths. Reuse handlers and pass current values as arguments.
+- **Scan on a schedule.** Shadow lights are scanned once per second (Shadow tweaks and prebaked shadow removal share that scan), gathering points every two seconds, and the game's Dynamic Shadows option every 60 frames. Scene changes, option changes that need it and newly started gathering controllers force an immediate scan. A failed scan still waits for the next deadline. Gathering intensity changes always scan first, because a valid component isn't proof that it's still in the current scene.
 
-Proximity-fade families resolve their bindings at load and register their hooks on first use. Status buff glow registers its supported families as a group so nested unselected actors still block outer scopes. Gathering waits for the installation barrier before its first inventory and manual refresh. Hook requests are not completion signals: internal activation state distinguishes queued registration from observing the effect callback. The menu keeps supported options editable and shows installation errors without idle waiting notes. The barrier uses a frame callback for two passes and removes it when CallbackNextAction.STOP is available. Older APIs keep that callback dormant after the barrier; native confirmation is still reported separately. Once requested, its callbacks remain registered until script reset; turning an option off does not uninstall them. Script reset removes those callbacks, but the framework can retain the native detour until the game restarts. Partial registration failures leave incomplete handlers disarmed and retain healthy status-glow families.
+### Managed objects
 
-The menu reuses immutable theme vectors and control closures. Title and body measurements have separate caches that reset when font metrics change. Each cache retains at most 2048 sizes and 512 wrapped layouts; window width is part of each layout's validation. Category bodies run only when expanded. These caches hold UI data, not game rendering resources.
+Calling `get_field`, `set_field` and similar functions as methods on each object makes REFramework look them up every time, which allocates. Use the versions cached in `managed.lua` and pass the object as the first argument. If a REFramework build doesn't expose one of them, `managed.lua` falls back to the per-object call for that function. They're for managed objects only: `ValueType` copies, like the buff glow colors, and native `REResource` handles keep their own APIs. `managed.lua` never caches scene objects, field values or resource pointers.
 
-Shadow, atmosphere, sharpening and gathering updates pass current values to reusable protected handlers. Shadow resolution keeps its deferred-result state local to each application. Idle exits require that no override or restoration remains pending; mutable native values are still read on each active update. Atmosphere reuses one cleared discovery workset; nested updates use a separate workset, and cleanup releases component references even when an update fails. Color targets are replaced when RGB changes so pending restorations keep their previous target. Native color reads still copy the returned numeric components.
+To match an exact scene type, compare the object's type definition with the stored one. Use `is_a` only where derived types are allowed.
 
-The coordinator lazily shares the scene object/address only during one pair of shadow updates. Disabled consumers do not request it. Each module retains its own inventory source, interval and restoration records. Nested rendering callbacks use a separate snapshot and recover the outer result, including failures. Standalone module ticks can read their own scene when no shared reader is supplied. The snapshot is released after the pair; it is not cached across frames.
+`tests/test_managed_calls.py` fails if new code calls these functions directly on an object, apart from a reviewed list of exceptions: type metadata, buff glow colors and LUT resources.
 
-Shadow light discovery runs once per second; gathering discovery runs once every two seconds. Scene changes bypass these deadlines. Gathering option changes and controller starts also force discovery. The graphics-option status keeps its existing 60-frame polling; shadow properties are checked per-frame and setters run when a change is needed.
+## Hooks
 
-The coordinator calls image restoration retries before other updates, then updates display controls after the environment rules. On reset it stops image writes before resetting the remaining modules and restores SDR output afterward. Keep this ordering when changing the lifecycle.
+- Types, methods and fields are resolved when a module loads. Hooks are registered the first time a feature needs them, not at load.
+- A registration request isn't proof that a hook works. `hooks.lua` marks a hook active only once its effect callback has actually run. Registration completes after two frames, through a frame callback that removes itself with `CallbackNextAction.STOP` when REFramework supports it and stays idle otherwise.
+- Options stay editable while hooks install. The menu shows installation errors, but no "waiting" notes.
+- Once requested, a hook stays registered until scripts are reset; turning its option off doesn't remove it. Resetting scripts removes the Lua callbacks, but REFramework can keep the native detour until the game restarts.
+- If only part of a registration fails, the handlers that didn't finish installing stay disarmed, and the status glow families that did install keep working.
+- Status buff glow registers all its families together, so an unselected actor nested inside a selected one still blocks the outer call.
+- Gathering glow waits for registration to finish before its first scan and before a manual refresh.
+- State for a single hook call lives in REFramework's [thread hook storage](https://refdocs.praydog.com/api/thread.html), never in module variables, frame caches or shared pools. Nested calls get their own state, and a post-hook only reads what its own pre-hook stored. When nothing was changed, the post-hook returns right away; failed restorations stay in their retry queues.
+- Values pinned in hook storage stay alive through the native call. REFramework clears that storage itself, even without a Lua post-hook, so don't add an empty post-hook just for that.
+- REFramework returns a `via.vec3` field as a separate `Vector3f`, which serves as the camera's original value. The camera restores each axis it owns separately.
 
-REFramework automatically executes only Lua files directly inside `autorun`; helper subfolders are loaded through `require`. Renamed helpers left by an overwrite install are unused. The main entry filename stays `RiseRehydrated.lua`. See the [official loader](https://github.com/praydog/REFramework/blob/master/src/mods/ScriptRunner.cpp#L1354-L1381).
+## Title screen and cutscenes
 
-## Test dependencies
+`scene_protection.lua` decides whether the game is in gameplay: a known game state other than the title screen, with no cutscene playing. It checks right before a value is applied, so cuts and skips need no polling. An unknown state or a failed read counts as "not gameplay", so protected settings stay paused instead of leaking into cutscenes.
 
-Use Python 3.10 or newer. The behavior suite uses Lupa's Lua 5.4 runtime and a simulated REFramework host. It does not launch Rise or need a game dump.
+- **Disable Custom exposure on title screen and cutscenes** (on by default) pauses Custom exposure there, including exposure from Environment Profiles. Exposure mode isn't affected.
+- **Disable shadow settings on title screen and cutscenes** (on by default) pauses every shadow setting: resolution, variance, Shadow tweaks and prebaked shadow removal. Back in gameplay, variance, Shadow tweaks and prebaked removal return at once, since the cut hides the change. Custom resolution waits for 2 seconds of stable gameplay, because rebuilding shadow maps during the camera handoff costs frame rate. Turning the option off cancels that wait.
+- If the game rewrites the shadow resolution during gameplay, the mod waits until the value has stayed the same for 2 seconds before applying its own again, whether the option is on or off.
+
+## LUT replacement
+
+- The mod replaces ColorCube 0, 1 and 2.
+- Every application that includes a replacement reads the resources back and checks them, and so does every restoration. The check reads the original pointer after the game's getter has run, so a holder that the getter repoints can't hide a mismatch.
+- Vanilla selections skip the readback after one successful check, as long as nothing is waiting to be replaced or restored and nothing has changed: selection, game scene, source, corrector, holder or resource pointer. Any change triggers a new check. If the scene's identity can't be read, every application is checked. Since Vanilla isn't confirmed every frame, its status says "Vanilla LUTs retained."
+- Each hook call takes its own snapshot of the sources, nested calls included. It stores the scene's address as a number, not the scene object. A finished snapshot becomes the restoration record and drops its link to the previous one, so records never chain.
+- The mod keeps references only to resources it created. Holders and resources borrowed from the game are never cached, and the holder-type cache uses weak keys.
+- Diagnostics store numeric addresses and resource IDs. The text fields `original`, `actual`, `expected_resource` and `actual_resource` are generated when read and don't appear when you iterate the table, so read them by name. A failed application keeps its rejected result through rollback and reset.
+- Custom LUTs must be complete 32 x 32 x 32 `.tex.28` exports. `custom_luts.lua` checks each file before the engine loads it and also searches subfolders. Refresh reads the files during the next active LUT update, not while the menu is drawing.
+
+## Shadows
+
+### Scene reads
+
+The two shadow updates share one read of the current scene per frame. It happens only when one of them needs it and is dropped after both have run, never kept for the next frame. A nested rendering callback gets its own read and hands the outer one back afterwards, errors included. Each module keeps its own light list, scan schedule and restoration records. A module running on its own, as in the tests, reads the scene itself.
+
+### Shadow distances
+
+Shadow tweaks stores four camera-depth targets, not the game's normalized Partition values. For each light, it reads the native `ShadowMinimumAreaSize` (A), `MinimumFarPlane` and `MaximumNearPlane`, and converts with the current camera's planes:
+
+```text
+near' = min(camera near, MaximumNearPlane)
+far'  = max(camera far, MinimumFarPlane)
+Partition component = (target - near') / ((far' - near') * A^2 / 16)
+```
+
+All four components use this formula, End included, so End can go above one. Distances are in game units; how much visible shadow they cover still depends on the renderer and the scene.
+
+- The camera is read once per active update. Each light's conversion is reused while the camera planes, the three native inputs and the four targets stay the same. The native inputs are still read on every update, so projection changes apply at once.
+- The mod never writes A, `MinimumFarPlane` or `MaximumNearPlane`.
+- Targets must be finite and strictly increasing, and the converted float32 values must also be positive and strictly increasing. End isn't capped at one.
+- An invalid camera or conversion restores only that light's Partition, through the normal restoration queue. Culling and bias keep working.
+- When distances are off, camera and projection reads stop; pending restorations still check their readback.
+
+### Prebaked scenery shadows
+
+- Removal uses the main-light list from Shadow tweaks, once per second, and never runs a scene search of its own. Turning the option on or off, and pausing for cutscenes, request a fresh list before any write. Only a fresh, complete list can authorize a write.
+- Each record remembers the scene, the light, its list entry and the list. If any of them is missing or replaced, the record is dropped without writing its resource to the new light.
+- The holder created by the game's getter is pinned before its resource is detached. Other borrowed objects stay alive through normal Lua references.
+- Restoration only puts the resource back while the light's slot is still empty, as the mod left it, and reads it back. If the game assigned another resource, that one stays. A failed write keeps ownership and retries on the next scan.
+- On script reset, restoration runs from a fresh scan. If it fails, the old script state is gone before it can retry, so retry before resetting or restart the game.
+- A light that appears between scans can keep its prebaked shadow until the next successful scan. Loading pauses and failed reads can stretch that.
+
+## Settings
+
+### Validation
+
+- Startup and preset loads validate the whole settings object. A menu edit validates its own key, plus the brightness and fog limits that depend on each other.
+- Collections that didn't change keep the same table, including unchanged entries inside an edited rule list, so code that compares them by identity sees no change.
+- Environment Profiles recompile only when an exposure or fog input, a related global switch or a profile setting changes. Switching a global control also recompiles, because an explicit "off" rule depends on it.
+
+### Camera and presets
+
+Camera settings only save to the current settings. No preset, built-in or custom, changes them, and custom presets drop camera keys when they're read or saved, including presets from older versions.
+
+### Writes
+
+- Settings are written 0.35 seconds after the last edit. The check runs every frame, even with the menu closed, but doesn't read the clock when nothing is pending.
+- Saving the configuration from REFramework forces a write, and resetting scripts writes anything pending.
+- A failed write stays pending and retries after one second. If the clock is unavailable, a frame count stands in for it.
+- This only groups writes; JSON writes still aren't atomic.
+- Saving and deleting custom presets write immediately.
+
+### Older saved data
+
+`persistence.lua` imports four older files at startup when the current file doesn't exist yet:
+
+| Older file | Current file |
+| --- | --- |
+| `RiseRehydrated.json` | `RiseRehydrated/settings.json` |
+| `RiseRehydrated_Presets.json` | `RiseRehydrated/presets.json` |
+| `RiseRehydrated_LUTCatalog.json` | `RiseRehydrated/lut_catalog.json` |
+| `RiseRehydrated_Areas.json` | `RiseRehydrated/areas.json` |
+
+- An existing current file always wins, even when it's empty or holds JSON null, which is how an empty history is saved. Missing, null and malformed files all load as nothing, so before importing, the mod confirms the current file is really absent: with a read-only `io.open`, or with a case-insensitive `fs.glob` when REFramework doesn't return an error code.
+- Imported data goes through the same validation as current data, and presets keep their string slot keys.
+- The new file is loaded again after writing and compared, counting empty collections that load as null as equal. If the write or the check fails, the imported values stay active for the session and the error is reported.
+- The older files are never changed or deleted.
+- The import only runs at startup, never in render hooks or frame callbacks.
+
+See REFramework's [JSON API](https://refdocs.praydog.com/api/json.html) and [file access rules](https://refdocs.praydog.com/api/fs.html).
+
+## Menu
+
+- A category's contents only run when it's expanded.
+- The menu reuses its theme colors and control functions instead of rebuilding them every frame.
+- Text sizes and wrapped layouts are cached separately, cleared when the font changes and capped at 2048 sizes and 512 layouts. The window width is part of each layout's cache check. These caches only hold UI data.
+
+## Tests
+
+Use Python 3.10 or newer. The suite runs the Lua code in Lupa's Lua 5.4 runtime against a simulated REFramework, so it doesn't need the game or a game dump.
 
 On Windows:
 
@@ -78,91 +205,55 @@ python -m venv .venv
 .venv/Scripts/python.exe tests/run_tests.py
 ```
 
-The runner resolves the project directory from its own file, so it can be called from another working directory. Each suite gets a separate Lua runtime.
-
-If Lupa is installed in a separate directory, select it explicitly:
+The runner finds the project folder on its own, so it works from any working directory, and each suite gets its own Lua runtime. If Lupa is installed somewhere else, point to it (the mod itself doesn't need this):
 
 ```powershell
 python tests/run_tests.py --deps path/to/python-dependencies
 ```
 
-This option selects a development dependency folder; it is not needed by the mod.
+What the tests cover:
 
-## What the tests check
+- The Lua suites cover settings, presets, saved data and imports, native calls, restoration and retries, partial failures, nested hooks, the menu, custom LUT validation, the LUT catalog, glows, the fill light, fades, shadows and shadow distances, the camera and Environment Profiles.
+- `test_managed_calls.py` checks managed-object call sites, as described above. The LUT suite also rejects derived scene types before reading any field.
+- `test_package_mod.py` checks the packager.
+- The two TEX files in `tests/fixtures/` are explained in that folder's README.
 
-A static call-site check rejects per-object managed lookups outside reviewed metadata, ValueType and REResource exceptions. The LUT suite also rejects derived scene sources before managed field access.
-
-The Lua suites cover settings, presets, native calls, restoration, partial failures, recursive hooks, menus, custom LUT validation, catalog choices, glows, shadows, global and contextual field of view/camera distance and environment profiles. The two TEX files in `tests/fixtures/` were generated by the Rise writer and are explained in that folder's README.
-
-Scene overrides retain failed restorations and retry them in order with a bounded per-frame budget, including while disabled. Camera-distance tests also cover native normal/Palamute height calibration, reflection modes, return-buffer argument positions, nested calls, unbounded curve evaluation and independent Y/Z restoration. All presets preserve current camera settings. Custom snapshots omit camera keys when read or saved; current settings retain them.
-
-Scenery-fade flags retain failed restorations and retry at most 64 fields per rendering callback, even while disabled. Shadow tweaks reuses per-light work buffers. Scalar shadow controls cache one Single conversion per setting and refresh it as soon as the value changes. Idle sharpening skips empty restorations; empty Environment Profiles views retain their tables. Pending restorations still retry. LUT metadata caches retain native identity verification on every application with replacements. Unchanged Vanilla inputs use the transition checks described above. Image observation runs only for active consumers or pending component restoration. HDR status is read for active SDR controls, pending display restoration and menu drawing.
-
-These checks exercise a simulated host. They do not measure frame rate, certify the native renderer or replace the [manual checks](testing/README.md).
-
-## Shadow distance conversion
-
-Shadow tweaks stores four camera-depth targets, not normalized Partition values. For each light it reads the native ShadowMinimumAreaSize (A), MinimumFarPlane and MaximumNearPlane. With live camera planes, near′ = min(camera near, MaximumNearPlane), far′ = max(camera far, MinimumFarPlane), and each Partition component is (target − near′) / ((far′ − near′) × A² / 16). End is converted like the other three components and can produce W greater than one. Distances use game units; their relation to visible shadow coverage still depends on the renderer and scene.
-
-The current primary camera is read once per active tick. A per-light conversion cache compares the camera planes, the three native inputs and all four targets. Unchanged inputs reuse the normalized values without float packing or new vectors. Native inputs are still read each tick so projection changes take effect immediately; a changed native Partition is handled by the existing ownership checks. Distances do not write A, MinimumFarPlane or MaximumNearPlane.
-
-Targets must be finite and strictly increasing. Normalized float32 values must also remain positive and strictly increasing; End is not capped at one. An invalid camera or conversion restores only the affected Partition override through the existing restoration queue. Independent culling and bias controls continue. Camera and projection reads stop when distances are disabled; pending restorations keep their readback checks. Light discovery remains shared with prebaked shadow removal, at its existing cadence.
+The tests run against a simulated host. They don't measure frame rate, don't prove what the game's renderer does and don't replace the [manual checks](testing/README.md).
 
 ## Packaging
 
-The packager reads the version from `RiseRehydrated.lua`. Production builds require the same version in `modinfo.ini` and a Lua 5.4 `luac` with 4-byte instructions, 64-bit integers and double-precision floats. REFramework's Rise build uses Lua 5.4.3. To select a compiler, pass `--luac`, set `LUAC`, install it under `.local/lua54/`, or put `luac` on PATH.
+The packager builds one ZIP per release, and that same ZIP goes to Nexus Mods and GitHub Releases:
 
 ```powershell
 python tools/package_mod.py
-python tools/package_mod.py --nexus
 ```
 
-The first command writes to `dist/`. The Nexus build goes to `dist/NexusMods/` and omits the root README, the changelog and `docs/`. Both packages retain the project and font licenses. Both compile the staged Lua files under their existing names, retaining relative source names and line information. Every compiled file passes a path leak scan and a load-only check before the ZIP is created. Other files are copied byte for byte.
+It reads the version from `RiseRehydrated.lua`, which must match the one in `modinfo.ini`, and writes `dist/RiseRehydrated-v<version>.zip`. The Lua files are compiled to Lua 5.4 bytecode and keep their names, relative source paths and line numbers, so errors in the REFramework log still point to the right file and line.
 
-For a version containing `-preview.`, use `python tools/package_mod.py --preview`. Previews contain Lua source and go to `dist/previews/<base version>/` with copied metadata that changes only Name and Version. The source `modinfo.ini` stays intact.
+Compiling needs a Lua 5.4 `luac` with 4-byte instructions, 64-bit integers and double-precision floats; REFramework's Rise build uses Lua 5.4.3. Pass it with `--luac`, set `LUAC`, put it in `.local/lua54/` or on PATH.
 
-The packager checks the file list, CRC and each archived file against the staged bytes. Tests, tools, development dependencies, local custom LUTs and `archive/` are excluded.
+Previews ship the Lua source instead:
+
+```powershell
+python tools/package_mod.py --preview
+```
+
+The version must contain `-preview.`. The ZIP goes to `dist/previews/<base version>/`, and only the copy of `modinfo.ini` inside it gets the preview name and version. The one in the repository stays as it is.
+
+Both builds contain exactly the same files: the Lua script and its modules, the included LUTs, the custom LUT folder's README, the title font and its license, `modinfo.ini`, `thumbnail.png` and `LICENSE`. Documentation (`README.md`, `CHANGELOG.md` and `docs/`), tests, tools, `archive/` and your own custom LUTs never go in.
+
+Before anything reaches `dist/`, the packager checks that every Lua module is on its list, that no compiled file contains a local path, that every compiled file loads, and that every file in the ZIP matches the staged copy. If a check fails, nothing is written and existing ZIPs stay untouched. A successful build replaces a ZIP with the same name, so don't rebuild a version that's already published or approved.
 
 ## Optional dump verification
 
-`tools/verify_dump.py` checks selected API contracts against a Rise `il2cpp_dump.json`. Supply your own dump and install `rg` (ripgrep) on PATH:
+`tools/verify_dump.py` checks the game API the mod relies on against a Rise `il2cpp_dump.json`. Bring your own dump and have `rg` (ripgrep) on PATH:
 
 ```powershell
 python tools/verify_dump.py path/to/il2cpp_dump.json
 ```
 
-Selected type metadata is written to `.local/api_contract.json`, which is ignored by Git. Use `--output path/to/file.json` for another destination. This checker covers the signatures declared in the tool; it is not a check of every game type or a native execution test. Original game dumps do not belong in the public repository.
+It writes the checked type data to `.local/api_contract.json`, which Git ignores; use `--output path/to/file.json` to write it somewhere else. It only covers the signatures listed in the tool. It doesn't check every game type or run anything in the game. Game dumps never go in the public repository.
 
 ## REFramework references
 
-Consult the [performance and hook guidance](https://refdocs.praydog.com/api/general/best-practices.html), [resource ownership API](https://refdocs.praydog.com/api/types/REResource.html) and [thread-local hook storage](https://refdocs.praydog.com/api/thread.html) when changing native integration. Preserve the existing cached lookups, bounded work, inactive paths and restoration behavior unless evidence supports a change.
-
-Main lights for precalculated-shadow removal are checked once per second through the shared Shadow tweaks inventory. Scene changes and toggles request an immediate check. Newly available lights can keep their original shadow until the next successful check; loading pauses and failed reads can extend that delay. Dynamic Shadows settings are read every 60 rendered frames.
-
-## Settings updates and writes
-
-Startup and preset loads validate the complete settings object. A menu edit validates its own key and the coupled brightness/fog bounds. Unchanged collections retain their identities, including unchanged entries inside an edited rule collection. Environment Profiles invalidate only for exposure/fog inputs, relevant global switches and profile settings. Switching a global control also recompiles rules, because an explicit off rule depends on that global switch.
-
-Settings writes wait for 0.35 seconds without edits. The render callback checks pending work even while the menu is closed; a clean queue does not read the clock. Explicit configuration saves force a write and script reset flushes pending data. A failed write stays pending and retries after one second. An unavailable clock uses bounded frame counts. This groups writes; it does not make JSON writes atomic. Custom preset save/delete actions remain synchronous.
-
-Gathering intensity changes still use a fresh inventory before writing. Component validity alone cannot prove current scene membership, so edits do not reuse an old inventory.
-
-## Legacy saved data
-
-`persistence.lua` imports the four older data filenames at script startup when their current destination is absent. Each caller uses its existing validator, and presets keep string slot keys when written. Existing files take priority, including empty histories stored as JSON null. The old files stay untouched.
-
-The import does no work in render hooks or per-frame callbacks. A read-only `io.open` check confirms existing files; when the wrapper supplies no error code, `fs.glob` checks the exact destination with a case-insensitive pattern. A migrated nonempty file is reloaded to check its values, accepting empty collections that decode as JSON null. Failed imports keep their sanitized values for the session and report the failure through the existing error handling.
-
-See REFramework's [JSON API](https://refdocs.praydog.com/api/json.html) and [file access rules](https://refdocs.praydog.com/api/fs.html). The behavior tests cover migration, precedence, retained originals, empty files, preset holes and failed writes.
-
-Image scene updates, proximity inputs and Buddy output, scenery calculations, buff color submissions, LUT preparation/source restoration and camera calculations pass arguments to reusable protected functions. Their changes and observed parameters remain in invocation-local hook storage. Proximity post-hooks skip storage only when their open-entry count is zero; closed restorations remain in the independent retry queues. Scenery restoration records keep indices of flags originally set to true. Camera pre/post and restoration handlers keep heads, parent links, closed/done flags and blocked values local to their control and invocation. Context selection remains live for each hook; no frame cache or invocation pool is shared. REFramework converts the camera offset's via.vec3 field into an independent Vector3f, which serves as the source snapshot. Targets and axis-restoration vectors remain separate values. Image rollback items reference immutable control specifications and retain their own object, original value and applied value. Observation fields and the changes array may share one table within that invocation; nested updates and pending items remain independent.
-
-Buff argument copies remain pinned in hook storage through the native call. REFramework removes that storage in its native post guard even when the Lua post is nil; an empty Lua post is not required for the pin.
-
-## Managed-object API access
-
-`managed.lua` resolves generic `REManagedObject` entry points once. Callers keep local references and pass the current receiver explicitly. It does not cache scene objects, field values or resource pointers. Hosts without a generic entry point retain the original receiver lookup for that operation.
-
-Use these functions only for managed wrappers compatible with the binding base class. `ValueType` color copies and native `REResource` handles retain their own APIs. Exact scene-type filters compare the live definition against the retained definition; derived-type checks still use `is_a`. The installed binding caches live type-definition wrappers, and the exact comparisons were checked in Rise. Resource identity readback remains fresh on every replacement application.
-
-Prebaked shadow removal consumes the complete main-light inventory from shadow_tweaks once per second. It adds no findComponents pass or second main-list query. Activation, suspension and disabling request a fresh inventory before any resource write. Ownership records track the scene address and retain the main-list entry, list and component; a missing or replaced identity is discarded without writing its resource to the new light. The borrowed component, entry and list use automatic Lua references. Only getter-created SST holders are pinned explicitly. Restoration writes only an empty Resource* binding, with readback, and preserves an externally assigned resource. Failed writes retain ownership for the next discovery retry. Reset attempts restoration from a fresh inventory; a failed reset cannot guarantee restoration before the old script state is unloaded, so errors require retrying before reset or restarting the game.
+Before changing anything that touches the game, read REFramework's [performance and hook guidance](https://refdocs.praydog.com/api/general/best-practices.html), [resource ownership API](https://refdocs.praydog.com/api/types/REResource.html) and [thread hook storage](https://refdocs.praydog.com/api/thread.html). Keep the existing cached lookups, bounded work, idle paths and restoration behavior unless there's evidence for changing them.

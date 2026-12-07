@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 from unittest.mock import patch
+from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = (ROOT / "tools/package_mod.py").read_text(encoding="utf-8")
@@ -24,7 +25,7 @@ def rejected(source, modules, mode, missing):
             f"Name=Rise Rehydrated\nVersion={version}\nScreenshot=thumbnail.png\n", encoding="utf-8")
         for name in modules:
             (root / name).write_text("return {}\n", encoding="utf-8")
-        folder = "previews/1.3.0" if mode == "--preview" else "NexusMods" if mode == "--nexus" else ""
+        folder = "previews/1.3.0" if mode == "--preview" else ""
         archive = root / "dist" / folder / f"RiseRehydrated-v{version}.zip"
         archive.parent.mkdir(parents=True)
         original = b"existing archive must survive a failed contents check"
@@ -103,19 +104,104 @@ def check_production_guards():
     print("PASS package bytecode: invalid chunks and path leaks stop the build before writing a ZIP")
 
 
+def check_archive_contents(source=SOURCE):
+    autorun = Path("reframework/autorun")
+    entrypoint = autorun / "RiseRehydrated.lua"
+    luts = Path("natives/STM/rise_rehydrated")
+    fonts = Path("reframework/fonts/RiseRehydrated")
+    expected = {
+        Path("modinfo.ini"), Path("LICENSE"), Path("thumbnail.png"), entrypoint,
+        fonts / "RiseRehydratedTitle.ttf", fonts / "OFL.txt", luts / "custom_lut/README.txt",
+        *(luts / f"lut/ColorBoost_{size}.tex.28" for size in ("010", "025", "050")),
+        *(path.relative_to(ROOT) for path in (ROOT / autorun / "RiseRehydrated").glob("*.lua")),
+    }
+    excluded = {Path("README.md"), Path("CHANGELOG.md"),
+                *(path.relative_to(ROOT) for path in (ROOT / "docs").rglob("*") if path.is_file())}
+
+    with tempfile.TemporaryDirectory(prefix="rise-distribution-test-") as directory:
+        root = Path(directory)
+        tool = root / "tools/package_mod.py"
+        tool.parent.mkdir()
+        tool.write_text(source, encoding="utf-8")
+        for name in expected | excluded:
+            path = root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"return {}" if name.suffix == ".lua" else b"fixture")
+        packager = runpy.run_path(str(tool))
+        package = packager["main"]
+        header = packager["LUA_HEADER"]
+
+        def fake_luac(executable, args, cwd):
+            if args[0] == "-o":
+                _, output, relative = args
+                assert output == relative and not Path(relative).is_absolute()
+                chunkname = ("@" + relative).encode("utf-8")
+                (cwd / relative).write_bytes(header + b"\x01" + bytes([0x80 | (len(chunkname) + 1)]) + chunkname)
+            else:
+                assert args[0] == "-p" and (cwd / args[1]).read_bytes().startswith(header)
+
+        metadata = b"Name=Rise Rehydrated\nVersion=1.3.0\nScreenshot=thumbnail.png\n"
+        (root / "modinfo.ini").write_bytes(metadata)
+        for preview in (False, True):
+            version = "1.3.0-preview.1" if preview else "1.3.0"
+            lua_source = f'local VERSION = "{version}"\n'.encode("utf-8")
+            (root / entrypoint).write_bytes(lua_source)
+            argv = [str(tool), "--preview"] if preview else [str(tool)]
+            with patch.object(sys, "argv", argv), \
+                 patch.dict(package.__globals__, compiler=lambda _: ("luac", "Lua 5.4.3"), run_luac=fake_luac), \
+                 patch("pathlib.Path.home", return_value=Path("/fixture/home-dir")), \
+                 patch("getpass.getuser", return_value="fixture_account"):
+                package()
+            folder = root / "dist"
+            if preview:
+                folder = folder / "previews" / "1.3.0"
+            with ZipFile(folder / f"RiseRehydrated-v{version}.zip") as archive:
+                names = archive.namelist()
+                assert len(names) == len(expected) and set(names) == {n.as_posix() for n in expected}, (
+                    "Unexpected ZIP entries or missing required files", names)
+                for name in expected:
+                    payload = archive.read(name.as_posix())
+                    if name.suffix == ".lua" and not preview:
+                        assert payload.startswith(header)
+                    elif name == Path("modinfo.ini") and preview:
+                        assert payload == metadata.replace(b"Name=Rise Rehydrated", b"Name=Rise Rehydrated - Preview").replace(
+                            b"Version=1.3.0", b"Version=1.3.0-preview.1")
+                    else:
+                        assert payload == (root / name).read_bytes()
+            assert (root / entrypoint).read_bytes() == lua_source
+            assert (root / "modinfo.ini").read_bytes() == metadata
+    print("PASS package contents: release and preview contain the same exact distribution files")
+
+
+def check_removed_nexus_option(source=SOURCE):
+    with tempfile.TemporaryDirectory(prefix="rise-removed-option-test-") as directory:
+        root = Path(directory)
+        (root / "tools").mkdir()
+        tool = root / "tools/package_mod.py"
+        tool.write_text(source, encoding="utf-8")
+        result = subprocess.run([sys.executable, str(tool), "--nexus"],
+                                capture_output=True, text=True, encoding="utf-8")
+        assert result.returncode == 2, result.stderr
+        assert "unrecognized arguments: --nexus" in result.stderr, result.stderr
+        assert not list(root.rglob("*.zip"))
+    print("PASS package arguments: --nexus is rejected before creating a ZIP")
+
+
 def main():
     entry = next(line for line in SOURCE.splitlines(keepends=True) if f'root / "{MODULE}"' in line)
     assert SOURCE.count(entry) == 1
     mutated = SOURCE.replace(entry, "")
-    for mode in ("", "--preview", "--nexus"):
+    for mode in ("", "--preview"):
         rejected(mutated, [MODULE], mode, [MODULE])
-    print("PASS package contents: omitted listed module is named before writing normal, preview or Nexus ZIPs")
+    print("PASS package contents: omitted listed module is named before writing release or preview ZIPs")
     additions = ["reframework/autorun/RiseRehydrated/unlisted_one.lua",
         "reframework/autorun/RiseRehydrated/unlisted_two.lua"]
     rejected(SOURCE, additions, "--preview", additions)
     print("PASS package contents: newly added Lua modules must be included and all missing paths are reported")
     check_production_guards()
-    print("5 package tests passed")
+    check_archive_contents()
+    check_removed_nexus_option()
+    print("7 package tests passed")
 
 
 if __name__ == "__main__":

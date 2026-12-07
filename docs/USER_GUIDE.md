@@ -30,7 +30,7 @@ The look presets replace your visual settings, so save your current look to a cu
 
 - **Vanilla** is the game's original look. Every visual override goes off and only your camera settings stay. Useful for comparisons, or if you suddenly develop nostalgia for stock Rise.
 - **Vanilla+** keeps Rise's art direction mostly intact and cleans up some of its nonsense: more balanced grading by area, less sharpening, subtle SDR tuning, cleaner shadow filtering, and scenery and hunters that stay visible near the camera. If you already like how Rise looks, start here.
-- **Realistic [WIP]** is the full Rehydrated treatment: grading, exposure and fog tuned for each map and time of day, cleaner shadows, and no buff glow, gathering glow or character fill light. Nights feel like nights, and caves with little real light get much darker than vanilla, so it may not suit everyone's gameplay. Its exposure and fog come from included Environment Profiles. It's still being tuned, so its look may keep changing.
+- **Realistic [WIP]** is the full Rehydrated treatment: grading, exposure and fog tuned for each map and time of day, cleaner shadow filtering, and no buff glow, gathering glow or character fill light. Nights feel like nights, and caves with little real light get much darker than vanilla, so it may not suit everyone's gameplay. Its exposure and fog come from included Environment Profiles. It's still being tuned, so its look may keep changing.
 
 | Setting | Vanilla+ | Realistic [WIP] |
 | --- | --- | --- |
@@ -105,7 +105,7 @@ LUTs are what give each area of Rise its color grading. The LUT Manager lets you
 
 Turn on **LUT replacement** first. It works in SDR and HDR, as long as tonemapping is on. Turning it off locks the LUT controls but keeps all your choices.
 
-**Neutral** uses a neutral LUT that already ships with the game, so it strips the game's color grading without adding a look of its own, and it works without Loose File Loader. The three **Color boost** grades (Subtle, Medium and Strong) come with the mod and need **Enable Loose File Loader**. The menu shows that requirement in amber because it can't check whether it's on.
+**Neutral** uses a neutral LUT that already ships with the game, so it strips the game's color grading without adding a look of its own, and it works without Loose File Loader. The three **Color boost** grades (Subtle, Medium and Strong) come with the mod. They and your custom LUTs need **Enable Loose File Loader**. The menu shows that requirement in amber because it can't check whether it's on.
 
 ### Global replacement
 
@@ -115,14 +115,17 @@ If a Color boost or custom file is missing, unreadable or incompatible, the mod 
 
 ### Custom LUTs
 
-1. In [ReShade LUT Baker](https://github.com/ISpectre23/ReShade-LUT-Baker), choose **Monster Hunter Rise (.tex.28)** as the output format and export your grading.
+New to custom LUTs? The [step-by-step guide on Nexus](https://www.nexusmods.com/monsterhunterrise/articles/265) walks you through it with screenshots, from installing ReShade to sharing your look.
+
+1. Create a compatible `.tex.28` LUT, for example by exporting **Monster Hunter Rise (.tex.28)** in [ReShade LUT Baker](https://github.com/ISpectre23/ReShade-LUT-Baker).
 2. Copy the `.tex.28` file to `natives\STM\rise_rehydrated\custom_lut\` in your Rise folder. Subfolders work too, for example `custom_lut\Night\MyGrade.tex.28`.
-3. Turn on **LUT replacement**. The folder is read when you turn it on; for files you add or remove while the game is running, open **Custom LUT library** and press **Refresh custom LUTs**.
-4. Pick **Custom - MyGrade** (or **Custom - Night/MyGrade**) as the Replacement LUT or in an individual LUT override. Save a custom preset if you want to keep the selection with a look.
+3. Make sure **Enable Loose File Loader** is on in **REFramework > LooseFileLoader**.
+4. Turn on **LUT replacement**. The folder is read when you turn it on; for files you add or remove while the game is running, open **Custom LUT library** and press **Refresh custom LUTs**.
+5. Pick **Custom - MyGrade** (or **Custom - Night/MyGrade**) as the Replacement LUT or in an individual LUT override. Save a custom preset if you want to keep the selection with a look.
 
 **Making a grading in ReShade:** create it over **Neutral**, not over the game's LUTs or another replacement. A custom LUT replaces the game's grading instead of adding to it, so a grading made over another LUT won't look the same in game. Only color adjustments carry over; effects like sharpening, bloom or vignette don't. Once your LUT is in use, turn off those color effects in ReShade so the grading isn't applied twice.
 
-The mod only loads the 32 x 32 x 32 `.tex.28` files that LUT Baker exports. PNG, CUBE and other game textures aren't loaded directly.
+The mod only loads 32 x 32 x 32 `.tex.28` LUTs, the format LUT Baker exports. PNG, CUBE and other game textures aren't loaded directly.
 
 Your choices are remembered by file path. Adding new files never redirects a saved choice to the wrong LUT. If a selected file disappears, it stays in the list as **[missing]** and Neutral takes its place until you put it back at the same path. Renaming or moving a file makes it a different choice.
 
@@ -205,7 +208,7 @@ Rise fades things out when the camera gets close. These options stop that:
 - **Disable buddy fade** covers Palicos and Palamutes.
 - **Disable NPC fade** covers village characters.
 
-The game can still hide characters during some actions and events, and village characters at a distance. These options also work in photo mode. Turning off fading doesn't stop the camera from going inside a model, so combine them with a short camera distance carefully. Vanilla+ and Realistic turn on scenery and hunter fade for everyone; Vanilla turns all of them off.
+The game can still hide characters during some actions and events, and village characters at a distance. These options also work in photo mode. Turning off fading doesn't stop the camera from going inside a model, so combine them with a short camera distance carefully. Vanilla+ and Realistic keep scenery and every hunter visible near the camera; Vanilla lets everything fade as usual.
 
 ### Status buff glow
 
@@ -297,7 +300,6 @@ Coming from 1.1.0, the mod imports your old files automatically the first time y
 | `RiseRehydrated.json` | `settings.json` |
 | `RiseRehydrated_Presets.json` | `presets.json` |
 | `RiseRehydrated_LUTCatalog.json` | `lut_catalog.json` |
-| `RiseRehydrated_Areas.json` | `areas.json` |
 
 **Something looks wrong?** Turn off **Enable mod** to get the game's visuals and camera back for a moment, or choose **Vanilla** to reset the look while keeping your camera. When the mod restores a value, it respects newer values written by the game or other mods. If you use other mods that touch the same settings, test without them. If a red error appears, open **Error details** and check the REFramework log.
 

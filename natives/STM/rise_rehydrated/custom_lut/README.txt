@@ -1,9 +1,14 @@
 CUSTOM LUTS FOR RISE REHYDRATED
 
-Export your grading as Monster Hunter Rise (.tex.28) in ReShade LUT Baker:
+Create a compatible .tex.28 LUT, for example by exporting Monster Hunter Rise
+(.tex.28) in ReShade LUT Baker:
 https://github.com/ISpectre23/ReShade-LUT-Baker
 
-Copy the export to this folder. Subfolders are supported.
+Step-by-step guide with screenshots:
+https://www.nexusmods.com/monsterhunterrise/articles/265
+
+Copy the file to this folder. Subfolders are supported.
+Make sure Enable Loose File Loader is on in REFramework > LooseFileLoader.
 Enable LUT replacement, then choose Custom - <filename> globally or for an
 individual game LUT. All selections are included in saved custom presets.
 

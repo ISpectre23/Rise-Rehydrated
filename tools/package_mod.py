@@ -116,9 +116,7 @@ def build_archive(root, names, target, preview_metadata, executable):
 def main():
     root = ROOT
     parser = argparse.ArgumentParser(description=__doc__)
-    destination = parser.add_mutually_exclusive_group()
-    destination.add_argument("--preview", action="store_true", help="Package under dist/previews/<base version> with copied preview metadata; preserve the user's modinfo.ini.")
-    destination.add_argument("--nexus", action="store_true", help="Package the release under dist/NexusMods without documentation; keep runtime files, metadata, assets and licenses.")
+    parser.add_argument("--preview", action="store_true", help="Package Lua source under dist/previews/<base version> with preview metadata.")
     parser.add_argument("--luac", help="Path to a Lua 5.4 compiler for production ZIPs.")
     args = parser.parse_args()
 
@@ -137,7 +135,7 @@ def main():
     assert metadata.get("Name") == "Rise Rehydrated"
     assert metadata.get("Screenshot") == "thumbnail.png"
 
-    # Package contents -----------------------------------------------------------
+    # Files shared by release and preview packages.
     files = [modinfo, root / "LICENSE", root / "thumbnail.png", entrypoint, root / "reframework/autorun/RiseRehydrated/image.lua", root / "reframework/autorun/RiseRehydrated/scene_protection.lua",
              root / "reframework/autorun/RiseRehydrated/sharpening.lua",
              root / "reframework/autorun/RiseRehydrated/camera.lua",
@@ -150,7 +148,7 @@ def main():
              root / "reframework/autorun/RiseRehydrated/settings.lua",
              root / "reframework/autorun/RiseRehydrated/persistence.lua",
              root / "reframework/autorun/RiseRehydrated/menu.lua",
-             root / "reframework/autorun/RiseRehydrated/lut.lua", root / "README.md", root / "CHANGELOG.md",
+             root / "reframework/autorun/RiseRehydrated/lut.lua",
              root / "reframework/autorun/RiseRehydrated/custom_luts.lua",
              root / "reframework/autorun/RiseRehydrated/atmosphere.lua",
              root / "reframework/autorun/RiseRehydrated/environment.lua",
@@ -168,13 +166,6 @@ def main():
              root / "natives/STM/rise_rehydrated/custom_lut/README.txt",
              root / "reframework/fonts/RiseRehydrated/RiseRehydratedTitle.ttf",
              root / "reframework/fonts/RiseRehydrated/OFL.txt"]
-    files.extend(root / name for name in ("docs/USER_GUIDE.md", "docs/DEVELOPMENT.md",
-        "docs/testing/README.md", "docs/testing/graphics.md", "docs/testing/lut.md", "docs/testing/environment.md"))
-
-    # Nexus downloads omit instructions and retain the project and font licenses.
-    if args.nexus:
-        instructions = {root / "README.md", root / "CHANGELOG.md"}
-        files = [path for path in files if path not in instructions and not path.is_relative_to(root / "docs")]
 
     missing_modules = sorted(path.relative_to(root).as_posix()
         for path in (root / "reframework/autorun/RiseRehydrated").glob("*.lua")
@@ -183,10 +174,9 @@ def main():
         parser.error("Lua modules missing from package list: " + ", ".join(missing_modules))
 
     # Archive creation and verification ------------------------------------------
-    folder = "NexusMods" if args.nexus else "previews" if args.preview else ""
-    target = root / "dist" / folder
+    target = root / "dist"
     if args.preview:
-        target /= version.split("-preview", 1)[0]
+        target = target / "previews" / version.split("-preview", 1)[0]
     target /= f"RiseRehydrated-v{version}.zip"
     try:
         executable = None

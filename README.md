@@ -23,7 +23,7 @@ The `main` branch always matches the latest release. `dev` is where the next ver
 - **Bloom and fog:** turn them off, or tune intensity, density, distances and colors.
 - **Environment Profiles:** different exposure and fog for each map, area and time of day, with smooth transitions.
 - **Shadows:** resolution and filtering, Shadow tweaks for sharper shadows near the camera, and removal of the game's blocky prebaked scenery shadows.
-- **Visibility and glow:** keep scenery, hunters, Buddies and village NPCs from fading when the camera gets close, and dim or remove buff glow, gathering glow and the fill light on characters.
+- **Visibility and glow:** keep scenery, hunters, Buddies and village NPCs from fading when the camera gets close, and adjust or remove buff glow, gathering glow and the fill light on characters.
 - **Camera:** field of view and camera distance, globally or for specific situations.
 - **Presets:** Vanilla, Vanilla+, Realistic [WIP], SD and HD Shadows, plus five slots for your own looks.
 
@@ -46,11 +46,11 @@ That's it. To update, close the game and install the new version over the old on
 
 ## Custom LUTs
 
-Make your grading in ReShade, export it from [ReShade LUT Baker](https://github.com/ISpectre23/ReShade-LUT-Baker) as **Monster Hunter Rise (.tex.28)**, drop the file into `natives\STM\rise_rehydrated\custom_lut\` and pick it in the LUT Manager. The [user guide](docs/USER_GUIDE.md#custom-luts) has the details, and the [step-by-step guide on Nexus](https://www.nexusmods.com/monsterhunterrise/articles/265) walks you through it with screenshots, from installing ReShade to sharing your look.
+Create a compatible `.tex.28` LUT, for example by exporting **Monster Hunter Rise (.tex.28)** in [ReShade LUT Baker](https://github.com/ISpectre23/ReShade-LUT-Baker), drop it into `natives\STM\rise_rehydrated\custom_lut\` and pick it in the LUT Manager. The [user guide](docs/USER_GUIDE.md#custom-luts) has the details, and the [step-by-step guide on Nexus](https://www.nexusmods.com/monsterhunterrise/articles/265) walks you through it with screenshots, from installing ReShade to sharing your look.
 
 ## Compatibility
 
-- **Don't combine it with mods that replace Rise's original LUT files**, such as Disable LUT or Disable Colorgrading LUT. The presets and the LUT Manager expect the game's own LUTs to be there.
+- **Don't combine it with mods that replace Rise's original LUT files**, such as [Disable LUT](https://www.nexusmods.com/monsterhunterrise/mods/2464) or [Disable Colorgrading LUT](https://www.nexusmods.com/monsterhunterrise/mods/31). The presets and the LUT Manager expect the game's own LUTs to be there.
 - Other REFramework mods that change the same values, like a field of view or camera mod, will fight over them. If something behaves strangely, test without other graphics, post-processing or camera mods.
 - HDR works with the LUT Manager and most settings. SDR gamma and brightness pause on their own while the game outputs HDR.
 - When you turn something off, the mod hands the value back to the game instead of forcing it forever. Your save data is never touched.
@@ -72,11 +72,15 @@ python tests/run_tests.py
 python tools/package_mod.py
 ```
 
-The packager compiles the Lua files with a Lua 5.4 `luac`; [DEVELOPMENT.md](docs/DEVELOPMENT.md) explains how to set it up and the other build modes. Builds go to `dist/`. Local research, original dumps and reference downloads live in `archive/`. Both folders stay out of Git.
+The packager compiles the Lua files with a Lua 5.4 `luac`; [DEVELOPMENT.md](docs/DEVELOPMENT.md) explains how to set it up and how to build previews. Builds go to `dist/`. Local research, original dumps and reference downloads live in `archive/`. Both folders stay out of Git.
 
 ## How it's made
 
-Rise Rehydrated is developed with the assistance of AI coding tools under my direct supervision. I direct the research into the game's rendering systems, design the features and guide how they're implemented. I personally review the code, test changes in game and decide what makes it into each release. AI helps with research and coding, but the creative vision, technical direction, quality standards and final decisions are mine.
+Rise Rehydrated is developed with the assistance of AI coding tools (Claude and Codex) under my direct supervision.
+
+I direct research into the game's rendering systems, design the features, and guide how they're implemented. I personally review the code, test changes in-game, and decide what makes it into each release. The presets are hand-tuned by me, scene by scene. AI assists with research and coding, but the creative vision, technical direction, quality standards, and final decisions remain mine.
+
+A considerable amount of work has gone into understanding how the game works under the hood, troubleshooting issues, and refining the implementation through extensive in-game testing.
 
 ## Credits
 
