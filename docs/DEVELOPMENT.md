@@ -20,18 +20,18 @@ Keep the runtime folders in this layout: REFramework's `require` paths, the titl
 
 REFramework only runs Lua files placed directly in `autorun`. `RiseRehydrated.lua` is the only one there, and it loads the files in `autorun/RiseRehydrated/` with `require`, so keep that entry filename. A helper file that a newer version renamed stays on disk after an overwrite install, but nothing loads it. See REFramework's [script loader](https://github.com/praydog/REFramework/blob/master/src/mods/ScriptRunner.cpp#L1354-L1381).
 
-`RiseRehydrated.lua` loads the settings, then each module inside `pcall`. If a module can't load, for example because a game type is missing, an inactive stand-in takes its place, the error goes to the REFramework log and the menu, and everything else keeps working. Load new modules the same way. The effects live in the modules; the main script coordinates them and handles menu actions.
+`RiseRehydrated.lua` loads the settings, then each module inside `pcall`. If a module can't load, for example because a game type is missing, an inactive stand-in takes its place, the error goes to the REFramework log, the menu hides that feature's options or marks them unavailable, and everything else keeps working. Load new modules the same way. The effects live in the modules; the main script coordinates them and handles menu actions.
 
 Every rendered frame (`BeginRendering`) runs in this order:
 
 1. Write the settings if a delayed save is due.
-2. Retry pending image restorations, then pending scenery and proximity fade restorations.
-3. Update Environment Profiles, then the image controls, which use the values the profiles produce.
+2. Retry pending image restorations, then run the scenery and proximity fade updates: they retry their own pending restorations, update situational fades and request fade hooks when needed.
+3. Update Environment Profiles, then the SDR output (gamma and brightness). Contrast, exposure and the other image controls apply in the image hook, with the values the profiles produce.
 4. Update status buff glow, camera, sharpening, bloom and fog, LUTs, shadows, Shadow tweaks, gathering glow, the character fill light and the LUT catalog.
 
-Each update runs inside `pcall`, and each kind of error is logged once. Once a script reset starts, only steps 1 and 2 and the image update keep running.
+An error in one update doesn't stop the others, and each kind of error is logged once. Once a script reset starts, only steps 1 and 2 and the SDR output update keep running, and that update only restores.
 
-When scripts are reset, image writes stop first, then every module restores what it changed, and the SDR output (gamma and brightness) is restored last. Keep this order when changing the lifecycle.
+When scripts are reset, pending settings are written first, then image writes stop, every module restores what it changed, and the SDR output (gamma and brightness) is restored last. Keep this order when changing the lifecycle.
 
 ## Modules
 
@@ -68,10 +68,10 @@ When scripts are reset, image writes stop first, then every module restores what
 These rules apply to every module that writes to the game. The tests enforce most of them, and REFramework's [best practices](https://refdocs.praydog.com/api/general/best-practices.html) explain why they matter.
 
 - **Own only what you change.** Record the original value before the first write and restore only values the mod wrote. If the game, or another mod, writes a newer value in the meantime, that value wins and stays.
-- **Check by reading back.** A write or a restoration only counts once reading the value back returns what was written.
+- **Check by reading back where the game can reject a value.** LUTs, shadow settings, Shadow tweaks, prebaked shadows, bloom and fog, and the camera curves read the value back after every write and restoration, and it only counts once it returns what was written. The other modules restore only while the game value still equals what the mod wrote.
 - **Retry failed restorations.** They stay queued and retry in order, with a limit per frame (64 fields per rendering callback for scenery fade), even while the feature is off.
 - **Off means idle.** A feature that's off, with nothing left to restore, does no work: no SDK reads and no argument conversion. While it's on, read the game's values on every update, because the game can change them at any time, and only write when a value differs from the target.
-- **Don't carry game objects between frames.** Read scene objects, field values and resource pointers fresh. Caches may only hold type metadata and values derived from settings. The one exception is a resource the mod created itself, such as a replacement LUT.
+- **Keep game objects only where needed, and check them.** The shared scene read lasts one frame. Light lists, gathering controllers, the fill light controller and restoration records do keep game objects between frames: they read the current value before every write, lists are rescanned on their schedule, and prebaked records, gathering points, the fill light and LUT records check that the object is still the same one before using it. Other caches only hold type metadata, values derived from settings and resources the mod created itself, such as a replacement LUT.
 - **Replace, don't edit.** Don't modify a value that a pending restoration still points to; create a new one. Fog colors are replaced when their RGB changes for this reason.
 - **Avoid per-frame garbage.** Tables, closures and strings created every frame are the main performance cost in active paths. Reuse handlers and pass current values as arguments.
 - **Scan on a schedule.** Shadow lights are scanned once per second (Shadow tweaks and prebaked shadow removal share that scan), gathering points every two seconds, and the game's Dynamic Shadows option every 60 frames. Scene changes, option changes that need it and newly started gathering controllers force an immediate scan. A failed scan still waits for the next deadline. Gathering intensity changes always scan first, because a valid component isn't proof that it's still in the current scene.
@@ -86,14 +86,14 @@ To match an exact scene type, compare the object's type definition with the stor
 
 ## Hooks
 
-- Types, methods and fields are resolved when a module loads. Hooks are registered the first time a feature needs them, not at load.
+- Types, methods and fields are resolved when a module loads. Proximity fades, status buff glow, gathering glow and the character fill light register their hooks through `hooks.lua` the first time they're needed. The image, LUT, camera and scenery fade hooks are registered at load.
 - A registration request isn't proof that a hook works. `hooks.lua` marks a hook active only once its effect callback has actually run. Registration completes after two frames, through a frame callback that removes itself with `CallbackNextAction.STOP` when REFramework supports it and stays idle otherwise.
 - Options stay editable while hooks install. The menu shows installation errors, but no "waiting" notes.
-- Once requested, a hook stays registered until scripts are reset; turning its option off doesn't remove it. Resetting scripts removes the Lua callbacks, but REFramework can keep the native detour until the game restarts.
+- Once registered, a hook stays registered until scripts are reset; turning its option off doesn't remove it. Resetting scripts removes the Lua callbacks, but REFramework can keep the native detour until the game restarts.
 - If only part of a registration fails, the handlers that didn't finish installing stay disarmed, and the status glow families that did install keep working.
 - Status buff glow registers all its families together, so an unselected actor nested inside a selected one still blocks the outer call.
 - Gathering glow waits for registration to finish before its first scan and before a manual refresh.
-- State for a single hook call lives in REFramework's [thread hook storage](https://refdocs.praydog.com/api/thread.html), never in module variables, frame caches or shared pools. Nested calls get their own state, and a post-hook only reads what its own pre-hook stored. When nothing was changed, the post-hook returns right away; failed restorations stay in their retry queues.
+- When a pre-hook passes state to its post-hook, that state lives in REFramework's [thread hook storage](https://refdocs.praydog.com/api/thread.html), never in frame caches or shared pools. Nested calls get their own state, and a post-hook only reads what its own pre-hook stored. The character fill light is the exception: it tracks nesting with a counter in the module. When nothing was changed, the post-hook returns right away; failed restorations stay in their retry queues.
 - Values pinned in hook storage stay alive through the native call. REFramework clears that storage itself, even without a Lua post-hook, so don't add an empty post-hook just for that.
 - REFramework returns a `via.vec3` field as a separate `Vector3f`, which serves as the camera's original value. The camera restores each axis it owns separately.
 
@@ -111,7 +111,7 @@ To match an exact scene type, compare the object's type definition with the stor
 - Every application that includes a replacement reads the resources back and checks them, and so does every restoration. The check reads the original pointer after the game's getter has run, so a holder that the getter repoints can't hide a mismatch.
 - Vanilla selections skip the readback after one successful check, as long as nothing is waiting to be replaced or restored and nothing has changed: selection, game scene, source, corrector, holder or resource pointer. Any change triggers a new check. If the scene's identity can't be read, every application is checked. Since Vanilla isn't confirmed every frame, its status says "Vanilla LUTs retained."
 - Each hook call takes its own snapshot of the sources, nested calls included. It stores the scene's address as a number, not the scene object. A finished snapshot becomes the restoration record and drops its link to the previous one, so records never chain.
-- The mod keeps references only to resources it created. Holders and resources borrowed from the game are never cached, and the holder-type cache uses weak keys.
+- Restoration records keep the game's scene parameters, corrector and original holders until they're restored, and check that the scene still owns the recorded corrector before using it. Outside those records, the mod keeps references only to resources it created, and the holder-type cache uses weak keys.
 - Diagnostics store numeric addresses and resource IDs. The text fields `original`, `actual`, `expected_resource` and `actual_resource` are generated when read and don't appear when you iterate the table, so read them by name. A failed application keeps its rejected result through rollback and reset.
 - Custom LUTs must be complete 32 x 32 x 32 `.tex.28` exports. `custom_luts.lua` checks each file before the engine loads it and also searches subfolders. Refresh reads the files during the next active LUT update, not while the menu is drawing.
 
@@ -141,6 +141,7 @@ All four components use this formula, End included, so End can go above one. Dis
 
 ### Prebaked scenery shadows
 
+- Removal only runs while the game's Dynamic Shadows option is on. `shadows.lua` reads it every 60 frames; while it's off or can't be read, removal is suspended, owned resources are restored and the menu shows a warning.
 - Removal uses the main-light list from Shadow tweaks, once per second, and never runs a scene search of its own. Turning the option on or off, and pausing for cutscenes, request a fresh list before any write. Only a fresh, complete list can authorize a write.
 - Each record remembers the scene, the light, its list entry and the list. If any of them is missing or replaced, the record is dropped without writing its resource to the new light.
 - The holder created by the game's getter is pinned before its resource is detached. Other borrowed objects stay alive through normal Lua references.
