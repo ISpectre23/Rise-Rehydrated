@@ -69,12 +69,12 @@ These rules apply to every module that writes to the game. The tests enforce mos
 
 - **Own only what you change.** Record the original value before the first write and restore only values the mod wrote. If the game, or another mod, writes a newer value in the meantime, that value wins and stays.
 - **Check by reading back where the game can reject a value.** LUTs, shadow settings, Shadow tweaks, prebaked shadows, bloom and fog, and the camera curves read the value back after every write and restoration, and it only counts once it returns what was written. The other modules restore only while the game value still equals what the mod wrote.
-- **Retry failed restorations.** They stay queued and retry in order, with a limit per frame (64 fields per rendering callback for scenery fade), even while the feature is off.
+- **Retry failed restorations.** Restorations made in hooks stay queued and retry in order, with a limit per frame (64 fields per rendering callback for scenery fade), even while the feature is off. Other modules keep their records and retry on their next update; prebaked shadows retry on the next light scan, and situational fades on the next option change or script reset.
 - **Off means idle.** A feature that's off, with nothing left to restore, does no work: no SDK reads and no argument conversion. While it's on, read the game's values on every update, because the game can change them at any time, and only write when a value differs from the target.
 - **Keep game objects only where needed, and check them.** The shared scene read lasts one frame. Light lists, gathering controllers, the fill light controller and restoration records do keep game objects between frames: they read the current value before every write, lists are rescanned on their schedule, and prebaked records, gathering points, the fill light and LUT records check that the object is still the same one before using it. Other caches only hold type metadata, values derived from settings and resources the mod created itself, such as a replacement LUT.
 - **Replace, don't edit.** Don't modify a value that a pending restoration still points to; create a new one. Fog colors are replaced when their RGB changes for this reason.
 - **Avoid per-frame garbage.** Tables, closures and strings created every frame are the main performance cost in active paths. Reuse handlers and pass current values as arguments.
-- **Scan on a schedule.** Shadow lights are scanned once per second (Shadow tweaks and prebaked shadow removal share that scan), gathering points every two seconds, and the game's Dynamic Shadows option every 60 frames. Scene changes, option changes that need it and newly started gathering controllers force an immediate scan. A failed scan still waits for the next deadline. Gathering intensity changes always scan first, because a valid component isn't proof that it's still in the current scene.
+- **Scan on a schedule.** Shadow lights are scanned once per second (Shadow tweaks and prebaked shadow removal share that scan), gathering points every two seconds, and the game's Dynamic Shadows option every 60 frames. Situational fades search the scene only when their option changes and on script reset. Scene changes, option changes that need it and newly started gathering controllers force an immediate scan. A failed scan still waits for the next deadline. Gathering intensity changes always scan first, because a valid component isn't proof that it's still in the current scene.
 
 ### Managed objects
 
@@ -190,7 +190,7 @@ See REFramework's [JSON API](https://refdocs.praydog.com/api/json.html) and [fil
 
 ## Menu
 
-- A category's contents only run when it's expanded.
+- A category's drawing code only runs while it's expanded. Its header, and a warning that must stay visible while it's folded, like the Dynamic Shadows one, are drawn either way. This is only about the menu: the features in that category keep running whether it's open or not.
 - The menu reuses its theme colors and control functions instead of rebuilding them every frame.
 - Text sizes and wrapped layouts are cached separately, cleared when the font changes and capped at 2048 sizes and 512 layouts. The window width is part of each layout's cache check. These caches only hold UI data.
 
