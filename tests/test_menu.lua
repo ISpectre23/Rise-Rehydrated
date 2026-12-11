@@ -165,6 +165,9 @@ local function boot(options)
         save_slot=function(i,name) h.events.saved=i;h.view.slots[i]={name=settings.clean_name(name),settings=settings.preset_snapshot(h.cfg)} end,
         load_slot=function(i) h.events.loaded=i;settings.apply_preset(h.cfg,h.view.slots[i].settings) end,
         delete_slot=function(i) h.events.deleted=i;h.view.slots[i]=nil end,
+        refresh_preset_files=function() h.events.share_refresh=(h.events.share_refresh or 0)+1 end,
+        export_slot=function(i) h.events.export=i end,
+        import_file=function(i,file) h.events.import={i,file} end,
         refresh_custom_luts=function() h.events.refresh=(h.events.refresh or 0)+1 end,
         refresh_environment=function() h.events.environment_refresh=(h.events.environment_refresh or 0)+1 end,
         apply_shadow_preset=function(name) settings.apply(h.cfg,settings.shadow_preset(h.cfg,name));h.events.shadow_preset=name end,
@@ -188,6 +191,85 @@ local function red_labels(h)
     for _,item in ipairs(h.trace) do if item.color==RED then out[#out+1]=item.label end end
     return table.concat(out," ")
 end
+
+
+test("share controls wait for discovery and reflect the selected slot and file",function()
+    local function tooltip(h,label)
+        local lines={}
+        for _,item in ipairs(h.trace) do
+            if item.tooltip_source==label and item.label~=label then lines[#lines+1]=item.label end
+        end
+        return table.concat(lines," ")
+    end
+    local h=boot({nodes={["Share presets"]=false}})
+    h.view.preset_files={available=true,ready=false,files={},invalid={},labels={}}
+    h.draw()
+    assert(not h.events.share_refresh and h.defaults["Share presets"]==false)
+    h=boot()
+    local share={available=true,ready=false,files={},invalid={},labels={}}
+    h.view.preset_files=share
+    h.draw()
+    assert(h.events.share_refresh==1 and h.controls["Export preset"].disabled)
+    assert(h.controls["Import to slot 1"].disabled and not h.labels["Preset file"])
+    assert(not h.labels["No preset files found. Put them in the shared_presets folder and press Refresh preset files."])
+    assert(h.labels["Export a slot to share it, or import a preset file someone shared with you. Preset files go in reframework\\data\\RiseRehydrated\\shared_presets."])
+    assert(tooltip(h,"Export preset"):find("Save the look in this slot as a file in the shared_presets folder, ready to share. A file with the same name is replaced.",1,true))
+    assert(tooltip(h,"Refresh preset files"):find("Discover added or removed preset files.",1,true))
+    assert(tooltip(h,"Import to slot 1"):find("Copy the selected preset file into this slot. Other slots are unchanged.",1,true))
+    share.ready=true;h.draw()
+    assert(h.events.share_refresh==1 and h.labels["No preset files found. Put them in the shared_presets folder and press Refresh preset files."])
+    share.files={{file="Look.json",settings={}}};share.labels={"Look (Look.json)"}
+    h.click["Import to slot 1"]=true;h.draw()
+    assert(h.events.import[1]==1 and h.events.import[2]=="Look.json")
+    h.view.slots[1]={name="Old look"};h.draw()
+    assert(not h.controls["Overwrite slot 1"].disabled and not h.controls["Export preset"].disabled)
+    assert(tooltip(h,"Overwrite slot 1"):find("Replace the look in this slot with the selected preset file. Other slots are unchanged.",1,true))
+    h=boot();h.view.preset_files={available=false}
+    h.draw()
+    assert(h.labels["Importing presets needs a newer REFramework build."])
+    assert(not h.controls["Import to slot 1"] and not h.controls["Refresh preset files"])
+end)
+
+
+test("missing LUT advice waits for discovery and tracks library refresh",function()
+    local h=boot()
+    local library={available=true,scanned=false,entries={}}
+    h.view.lut={custom=library}
+    h.view.preset_files={available=true,ready=true,
+        files={{file="Look.json",settings=settings.preset_snapshot({lut_custom="custom:author/grade.tex"})}},
+        labels={"Look (Look.json)"},invalid={},
+        missing_luts=require("RiseRehydrated/preset_files").missing_luts}
+    local warning_text="This preset uses custom LUTs you don't have. Neutral is used until you add them to the custom_lut folder and press Refresh custom LUTs:"
+    local path="custom_lut\\author\\grade.tex.28"
+    local function draw()
+        h.trace={};h.labels={};h.draw()
+        local lines={}
+        for _,item in ipairs(h.trace) do
+            if item.color==RED and not item.tooltip then lines[#lines+1]=item.label end
+        end
+        return table.concat(lines," ")
+    end
+    assert(not draw():find("This preset uses",1,true) and not h.labels[path])
+    library.scanned=true
+    assert(draw():find(warning_text,1,true) and h.labels[path])
+    library.entries={settings.lut_replacement("custom:author/grade.tex")}
+    assert(not draw():find("This preset uses",1,true) and not h.labels[path])
+end)
+
+test("invalid presets start folded and list failures appear as warnings",function()
+    local h=boot({nodes={["Invalid preset files"]=false}})
+    local invalid={"Broken.json: could not be read","Foreign.json: not a Rise Rehydrated preset"}
+    local message="Could not list preset files. Please check the REFramework log."
+    h.view.preset_files={available=true,ready=true,files={},invalid=invalid,error=message}
+    h.draw()
+    assert(h.defaults["Invalid preset files"]==false)
+    for _,line in ipairs(invalid) do assert(not h.labels[line],line) end
+    assert(h.colors[message]==RED)
+    h=boot()
+    h.view.preset_files={available=true,ready=true,files={},invalid=invalid}
+    h.draw()
+    for _,line in ipairs(invalid) do assert(h.labels[line],line) end
+end)
 
 -- Behavior checks -----------------------------------------------------------
 test("all sections balance scopes and contain no diagnostics",function()
@@ -447,6 +529,7 @@ test("wide panels align buff intensities in one column and keep unticked rows re
     for _,name in ipairs({"Your hunter","Other hunters","Followers","Palico","Palamute"}) do
         local slider=h.controls[name.." intensity"]
         assert(slider and slider.cursor_x>h.controls[name].cursor_x,"intensity sits beside its checkbox")
+        assert(slider.format=="%.3fx",name)
         x=x or slider.cursor_x;assert(slider.cursor_x==x,"intensity sliders share one column")
         assert(slider.width>0 and slider.cursor_x+slider.width<=700-24)
     end
@@ -735,7 +818,14 @@ end)
 
 test("slider formats keep the original precision and show units",function()
     local h=boot();h.cfg.custom_sharpness=true;h.cfg.custom_ev=true;h.cfg.custom_brightness=true
-    h.cfg.custom_bloom_intensity=true;h.cfg.custom_fog_density=true;h.cfg.custom_far_fog=true;h.cfg.custom_fog_distance=true;h.draw()
+    h.cfg.custom_bloom_intensity=true;h.cfg.custom_fog_density=true;h.cfg.custom_far_fog=true;h.cfg.custom_fog_distance=true
+    h.view.gather_glow={};h.view.buff_glow={};h.view.character_fill={}
+    h.view.caps.gather_glow=true;h.view.caps.buff_glow=true;h.view.caps.buff_hunter=true;h.view.caps.character_fill=true
+    h.cfg.custom_gather_glow=true;h.cfg.custom_character_fill=true;h.cfg.custom_buff_glow=true;h.cfg.buff_glow_self=true
+    h.draw()
+    for _,label in ipairs({"Gathering glow intensity","Fill light intensity","Your hunter intensity"}) do
+        assert(h.controls[label].format=="%.3fx",label)
+    end
     assert(h.controls.Sharpness.format=="%.3f" and h.controls.Exposure.format=="%+.3f EV")
     assert(h.controls["Min brightness"].format=="Min  %.3f" and h.controls["Max brightness"].format=="Max  %.3f")
     assert(h.controls["Bloom intensity"].format=="%.3fx" and h.controls["Fog density"].format=="%.3fx")

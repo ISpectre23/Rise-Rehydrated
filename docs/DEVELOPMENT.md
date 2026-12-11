@@ -24,7 +24,7 @@ REFramework only runs Lua files placed directly in `autorun`. `RiseRehydrated.lu
 
 Every rendered frame (`BeginRendering`) runs in this order:
 
-1. Write the settings if a delayed save is due.
+1. Write the settings if a delayed save is due and process pending shared preset file requests.
 2. Retry pending image restorations, then run the scenery and proximity fade updates: they retry their own pending restorations, update situational fades and request fade hooks when needed.
 3. Update Environment Profiles, then the SDR output (gamma and brightness). Contrast, exposure and the other image controls apply in the image hook, with the values the profiles produce.
 4. Update status buff glow, camera, sharpening, bloom and fog, LUTs, shadows, Shadow tweaks, gathering glow, the character fill light and the LUT catalog.
@@ -38,6 +38,7 @@ When scripts are reset, pending settings are written first, then image writes st
 | Module | What it does |
 | --- | --- |
 | `settings.lua` | Defaults, limits, presets and validation. |
+| `preset_files.lua` | Shared preset filenames, validation, discovery and missing LUT checks. |
 | `persistence.lua` | Loading saved data, importing older files and delayed settings writes. |
 | `menu.lua` | Menu layout, view state and actions. |
 | `image.lua` | Contrast, exposure, exposure mode, tonemapping bypass, and gamma and brightness in SDR. |

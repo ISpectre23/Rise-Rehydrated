@@ -1,9 +1,10 @@
 -- Settings and persistence --------------------------------------------------
 local NAME = "Rise Rehydrated"
-local VERSION = "1.3.0-preview.12"
+local VERSION = "1.3.0-preview.14"
 local CONFIG = "RiseRehydrated/settings.json"
 local SETTINGS_SAVE_ERROR = "Settings could not be saved. Please check the REFramework log."
 local settings = require("RiseRehydrated/settings")
+local preset_files = require("RiseRehydrated/preset_files")
 local persistence = require("RiseRehydrated/persistence")
 local menu = require("RiseRehydrated/menu")
 menu.init_title_font()
@@ -47,11 +48,11 @@ local function serialize_slots(candidate)
     return serializable
 end
 local slots = persistence.load("presets", settings.sanitize_slots, fail, serialize_slots)
-local function write_slots(candidate)
+local function write_slots(candidate, operation)
     local serializable=serialize_slots(candidate)
     local ok,result=pcall(json.dump_file,PRESETS,serializable)
     if not ok or result==false then
-        fail("Save presets",result);status.notice="Could not save presets. Please check the REFramework log.";status.notice_error=true;return false
+        fail(operation or "Save presets",result);status.notice="Could not save presets. Please check the REFramework log.";status.notice_error=true;return false
     end
     slots=candidate
     return true
@@ -159,9 +160,65 @@ local function read_shadow_scene()
     return shadow_scene,shadow_scene_address
 end
 
+-- Shared preset requests ----------------------------------------------------
+local preset_view={available=type(fs and fs.glob)=="function",ready=false,
+    files={},invalid={},missing_luts=preset_files.missing_luts}
+local preset_pending=false
+local refresh_requested,export_request,import_request
+
+local function preset_notice(message,is_error)
+    status.notice=message;status.notice_error=is_error
+end
+
+local function process_preset_files()
+    preset_pending=false
+    local refresh,export,import=refresh_requested,export_request,import_request
+    refresh_requested,export_request,import_request=nil,nil,nil
+    -- Read the selected file before an export in the same frame can overwrite it.
+    if import then
+        local slot,reason=preset_files.read(import.file,json.load_file)
+        if not slot then
+            fail("Import preset",reason=="made with a newer version of Rise Rehydrated"
+                and "Made with a newer version of Rise Rehydrated." or reason)
+        else
+            local candidate={}
+            for i=1,settings.preset_slots do candidate[i]=slots[i] end
+            candidate[import.index]=slot
+            if write_slots(candidate,"Import preset") then
+                preset_notice("Imported "..slot.name.." into slot "..import.index..".",false)
+            else reason="save failed" end
+        end
+        if reason then preset_notice("Could not import the preset. Please check the REFramework log.",true) end
+    end
+    if export then
+        local file=preset_files.filename(export.name)
+        local ok,result=pcall(json.dump_file,preset_files.path(file),preset_files.payload(export,VERSION))
+        if ok and result==true then
+            preset_notice("Exported "..export.name.." to shared_presets\\"..file..".",false)
+            refresh=refresh or preset_view.available
+        else
+            fail("Export preset",result)
+            preset_notice("Could not export the preset. Please check the REFramework log.",true)
+        end
+    end
+    if refresh then
+        local ok,files,invalid=pcall(preset_files.list,fs.glob,json.load_file)
+        if ok then
+            local labels={}
+            for i,entry in ipairs(files) do labels[i]=entry.label end
+            preset_view.files=files;preset_view.labels=labels;preset_view.invalid=invalid;preset_view.ready=true
+            preset_view.error=nil
+        else
+            fail("List preset files",files)
+            preset_view.error="Could not list preset files. Please check the REFramework log."
+        end
+    end
+end
+
 -- Runtime lifecycle ---------------------------------------------------------
 re.on_pre_application_entry("BeginRendering", function()
     check_settings_save(settings_save.tick())
+    if preset_pending and not stopping then process_preset_files() end
     image.retry()
     local scenery_success,scenery_error=pcall(scenery_fade.tick)
     if not scenery_success then fail("Restore scenery fade",scenery_error) end
@@ -270,6 +327,18 @@ function actions.apply_shadow_preset(name)
     status.notice=name.." applied. Other settings are unchanged."
     status.notice_error=false
 end
+function actions.refresh_preset_files()
+    if preset_view.available then refresh_requested=true;preset_pending=true end
+end
+function actions.export_slot(index)
+    if slots[index] then export_request=slots[index];preset_pending=true end
+end
+function actions.import_file(index,file)
+    if preset_view.available and type(index)=="number" and index%1==0
+        and index>=1 and index<=settings.preset_slots and preset_files.path(file) then
+        import_request={index=index,file=file};preset_pending=true
+    end
+end
 function actions.save_slot(index,name)
     if index<1 or index>settings.preset_slots then return end
     local candidate=settings.sanitize_slots(slots)
@@ -296,7 +365,7 @@ re.on_draw_ui(function()
         exposure_error=scene_protection.error,proximity_fade=status.proximity_fade,
         atmosphere={bloom_seen=status.bloom_seen,fog_seen=status.fog_seen},
         shadows=status.shadows,shadow_detail=status.shadow_detail,prebaked=status.prebaked,buff_glow=status.buff_glow,gather_glow=status.gather_glow,
-        character_fill=status.character_fill,slots=slots,
+        character_fill=status.character_fill,slots=slots,preset_files=preset_view,
         caps={
             fov=camera.available,camera_distance=camera.distance,lower_camera_curve=camera.lower_curve,fov_contexts=camera.contexts,
             scenery=scenery_fade.available,scenery_extra=scenery_fade.stage_available,character_fill=fill.available,

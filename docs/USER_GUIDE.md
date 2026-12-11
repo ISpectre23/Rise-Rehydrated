@@ -14,7 +14,7 @@ Every section starts folded. A folded section tells you how many of its options 
 
 | Section | What's inside |
 | --- | --- |
-| Presets | Vanilla, Vanilla+, Realistic [WIP], Shadow presets and five custom preset slots. |
+| Presets | Vanilla, Vanilla+, Realistic [WIP], Shadow presets, five custom preset slots and Share presets. |
 | LUT Manager | Global replacement, Custom LUT library and LUT overrides for each game LUT. |
 | Image | Sharpening, contrast, exposure, and gamma and brightness for SDR. |
 | Bloom & Fog | Bloom, fog and distant fog, including colors and distances. |
@@ -52,9 +52,9 @@ The look presets replace your visual settings, so save your current look to a cu
 | Custom fog density | Off | Off globally, set by Environment Profiles |
 | Custom distant fog | Off | Off globally, set by Environment Profiles |
 | Custom shadow variance | 0.0007 | 0.0007 |
-| Custom status buff glow | Off | On, every category at 0.0 |
-| Custom gathering glow | Off | On, 0.0 |
-| Custom character fill light | Off | On, 0.0 |
+| Custom status buff glow | Off | On, every category at 0.00x |
+| Custom gathering glow | Off | On, 0.00x |
+| Custom character fill light | Off | On, 0.00x |
 | Environment Profiles | Off, no rules | On, 19 rules, 15-second transitions |
 
 Everything else is off. ColorCube 0-2 keep the game's LUTs unless one of these overrides applies. The Color boost grades need **Enable Loose File Loader** (see the README).
@@ -86,6 +86,19 @@ Everything else is off. ColorCube 0-2 keep the game's LUTs unless one of these o
 Pick a slot under **Custom presets**, type a name and press **Save custom preset**. A slot that's already in use offers **Overwrite custom preset** instead. **Load** applies the look in that slot and **Clear** empties it.
 
 A custom preset stores your whole look: the master switch, every LUT choice (including the paths of your custom LUTs), image, bloom, fog, shadows, Environment Profiles, fades and glow. Camera settings are never part of a preset. Your custom LUT files aren't stored inside the preset, so keep them where they are. The LUT catalog and the list of discovered areas are shared by all presets.
+
+### Share presets
+
+**Share presets**, folded below the custom slots, lets you pass one look to someone else without replacing their other presets. Preset files go in `reframework\data\RiseRehydrated\shared_presets\`, one preset per file.
+
+- **Export preset** saves the slot you picked as `<preset name>.json` in that folder. Exporting another preset with the same name replaces its file. Camera settings never go into the file.
+- To import, put the file in that folder, pick it under **Preset file** and press **Import to slot N**, where N is the slot you picked. If the slot already holds a look, the button says **Overwrite slot N** and replaces it without asking, just like saving over a slot. Only that slot changes. Importing doesn't apply the look: press **Load** when you want it.
+- **Refresh preset files** picks up files you add or remove while the game is running. The folder is also read the first time you open Share presets and after every export.
+- Files that aren't Rise Rehydrated presets, can't be read or come from a newer version of the mod show up under **Invalid preset files**, with the reason.
+
+A preset file stores the paths of its custom LUTs, not the LUTs themselves, so share the `.tex.28` files along with it. To share a look as a mod, put the preset file in your ZIP under `reframework\data\RiseRehydrated\shared_presets\` and your LUTs under `natives\STM\rise_rehydrated\custom_lut\`, ideally in a subfolder with your name so they don't clash with anyone else's.
+
+If the preset file you picked uses a custom LUT you don't have, a red warning below it lists the exact path it expects. You can import it anyway: Neutral takes that LUT's place. Add the file at that path and press **Refresh custom LUTs** in **Custom LUT library**, and the preset picks it up without importing it again. The warning appears once LUT replacement has read your custom LUT folder, which happens when you turn it on.
 
 ## Image
 
@@ -153,7 +166,7 @@ The mod keeps the game's own blending between LUTs. Color boost is a grade that 
 
 ## Bloom & Fog
 
-- **Disable bloom** removes the glow around bright areas. **Custom bloom intensity** scales it, and 0 removes it. **Custom bloom threshold** limits bloom to the brightest highlights as you raise it. Scenes where the game already turns bloom off stay that way.
+- **Disable bloom** removes the glow around bright areas. **Custom bloom intensity** scales it, and 0.00x removes it. **Custom bloom threshold** limits bloom to the brightest highlights as you raise it. Scenes where the game already turns bloom off stay that way.
 - **Disable fog** removes all fog, sky fog and distant fog included.
 - **Custom fog density** and **Custom fog start distance** change how thick the fog is and where it begins. **Custom fog color** tints it. None of the three affect the sky.
 - **Custom fog opacity** caps how opaque the fog can get, and this one also affects sky fog.
@@ -212,15 +225,15 @@ The game can still hide characters during some actions and events, and village c
 
 ### Status buff glow
 
-**Custom status buff glow** adjusts the glow from attack and defense buffs separately for **Your hunter**, **Other hunters**, **Followers**, **Palico** and **Palamute**. Tick a category and set its intensity; 0 removes the glow and unticked categories keep the game's glow. Buff glow on weapons goes too, but weapon mechanics such as Demon Mode, hammer charges and Wyvern's Fire keep their effects. Colors update as the game runs.
+**Custom status buff glow** adjusts the glow from attack and defense buffs separately for **Your hunter**, **Other hunters**, **Followers**, **Palico** and **Palamute**. Tick a category and set its intensity; 0.00x removes the glow and unticked categories keep the game's glow. Buff glow on weapons goes too, but weapon mechanics such as Demon Mode, hammer charges and Wyvern's Fire keep their effects. Colors update as the game runs.
 
 ### Gathering glow
 
-**Custom gathering glow** dims the highlight on gathering points and on wildlife that uses the same effect. 0 removes it. Guide particles stay visible, and wildlife with other highlights isn't affected.
+**Custom gathering glow** dims the highlight on gathering points and on wildlife that uses the same effect. 0.00x removes it. Guide particles stay visible, and wildlife with other highlights isn't affected.
 
 ### Fill light
 
-**Custom character fill light** adjusts the soft light the game adds to hunters, Buddies and village NPCs so they stand out from the scenery. Its strength changes with the area and time of day, and in some places, like the Jungle by day, the game already turns it off. **Fill light intensity** goes from 0, which removes it, to 2, which doubles it.
+**Custom character fill light** adjusts the soft light the game adds to hunters, Buddies and village NPCs so they stand out from the scenery. Its strength changes with the area and time of day, and in some places, like the Jungle by day, the game already turns it off. **Fill light intensity** goes from 0.00x, which removes it, to 2.00x, which doubles it.
 
 ## Environment Profiles
 
@@ -290,6 +303,7 @@ Everything the mod saves lives in `reframework/data/RiseRehydrated/`:
 | --- | --- |
 | `settings.json` | Your current settings and Environment Profiles rules. |
 | `presets.json` | Your custom presets. |
+| `shared_presets/` | Preset files you export or want to import, one preset per file. |
 | `lut_catalog.json` | The game LUTs the catalog has discovered (up to 512). |
 | `areas.json` | The areas discovered for each map. |
 

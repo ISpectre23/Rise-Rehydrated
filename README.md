@@ -25,7 +25,7 @@ The `main` branch always matches the latest release. `dev` is where the next ver
 - **Shadows:** resolution and filtering, Shadow tweaks for sharper shadows near the camera, and removal of the game's blocky prebaked scenery shadows.
 - **Visibility and glow:** keep scenery, hunters, Buddies and village NPCs from fading when the camera gets close, and adjust or remove buff glow, gathering glow and the fill light on characters.
 - **Camera:** field of view and camera distance, globally or for specific situations.
-- **Presets:** Vanilla, Vanilla+, Realistic [WIP], SD and HD Shadows, plus five slots for your own looks.
+- **Presets:** Vanilla, Vanilla+, Realistic [WIP], SD and HD Shadows, plus five slots for your own looks that you can export and share one by one.
 
 Every control is explained in the [user guide](docs/USER_GUIDE.md), and hovering over it in game shows a short description.
 

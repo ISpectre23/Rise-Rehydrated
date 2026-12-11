@@ -141,6 +141,7 @@ def main():
              root / "reframework/autorun/RiseRehydrated/camera.lua",
              root / "reframework/autorun/RiseRehydrated/scenery_fade.lua",
              root / "reframework/autorun/RiseRehydrated/stage_dissolve.lua",
+             root / "reframework/autorun/RiseRehydrated/preset_files.lua",
              root / "reframework/autorun/RiseRehydrated/character_fade.lua",
              root / "reframework/autorun/RiseRehydrated/character_fill.lua",
              root / "reframework/autorun/RiseRehydrated/hooks.lua",

@@ -535,6 +535,70 @@ end
 
 -- Menu rendering ------------------------------------------------------------
 -- Presets ---------------------------------------------------------------
+local share_opened, selected_preset_file=false,nil
+local missing_preset,missing_library,missing_preset_luts
+local function draw_preset_files(view,actions,slot)
+    local files=view.preset_files
+    subsection("Share presets",false,function()
+        if not share_opened then
+            share_opened=true
+            actions.refresh_preset_files()
+        end
+        note([[Export a slot to share it, or import a preset file someone shared with you. Preset files go in reframework\data\RiseRehydrated\shared_presets.]])
+        imgui.begin_disabled(slot==nil)
+        if imgui.button("Export preset",{field_width(),0}) then actions.export_slot(selected_slot) end
+        hint("Save the look in this slot as a file in the shared_presets folder, ready to share. A file with the same name is replaced.","Export preset")
+        imgui.end_disabled()
+        if not files.available then
+            note("Importing presets needs a newer REFramework build.")
+            return
+        end
+        local selected
+        if files.ready then
+            if #files.files>0 then
+                local index=1
+                for i,entry in ipairs(files.files) do
+                    if entry.file==selected_preset_file then index=i end
+                end
+                imgui.set_next_item_width(field_width())
+                local changed,value=combo("Preset file",index,files.labels)
+                selected=files.files[changed and value or index]
+                if selected then selected_preset_file=selected.file end
+            else note("No preset files found. Put them in the shared_presets folder and press Refresh preset files.") end
+        end
+        if imgui.button("Refresh preset files",{field_width(),0}) then actions.refresh_preset_files() end
+        hint("Discover added or removed preset files.","Refresh preset files")
+        local label=(slot and "Overwrite slot " or "Import to slot ")..selected_slot
+        imgui.begin_disabled(selected==nil)
+        if imgui.button(label,{field_width(),0}) and selected then
+            actions.import_file(selected_slot,selected.file)
+            preset_name=nil
+        end
+        hint(slot and "Replace the look in this slot with the selected preset file. Other slots are unchanged."
+            or "Copy the selected preset file into this slot. Other slots are unchanged.",label)
+        imgui.end_disabled()
+        local library=view.lut and view.lut.custom
+        if selected and library and library.scanned then
+            local entries=library.entries
+            if selected~=missing_preset or entries~=missing_library then
+                missing_preset,missing_library=selected,entries
+                missing_preset_luts=files.missing_luts(selected.settings,entries)
+            end
+            local missing=missing_preset_luts
+            if #missing>0 then
+                warning("This preset uses custom LUTs you don't have. Neutral is used until you add them to the custom_lut folder and press Refresh custom LUTs:")
+                for _,path in ipairs(missing) do note(path) end
+            end
+        end
+        if #files.invalid>0 then
+            subsection("Invalid preset files",false,function()
+                for _,message in ipairs(files.invalid) do note(message) end
+            end)
+        end
+        if files.error then warning(files.error) end
+    end)
+end
+
 local function draw_presets(view, actions, slot_count)
     if section("presets", "Presets", nil, false) then
         local builtins = {
@@ -595,6 +659,7 @@ local function draw_presets(view, actions, slot_count)
         end
         hint(slot and "Replace this slot's look with your current settings." or "Save your current look to this slot.")
         note(slot_count .. " slots. Each stores your visual settings. Camera settings are excluded.")
+        if view.preset_files then draw_preset_files(view,actions,not cleared and slot or nil) end
         end_section()
     end
 end
@@ -988,11 +1053,11 @@ local function draw_glow(cfg, view, actions, caps, counts, checkbox, slider, tog
                             imgui.begin_disabled(not cfg["buff_glow_" .. key])
                             local range = settings.ranges[intensity]
                             imgui.set_next_item_width(slider_width)
-                            local changed, value = imgui.slider_float("##" .. label .. " intensity", cfg[intensity], range[1], range[2], "%.3f")
+                            local changed, value = imgui.slider_float("##" .. label .. " intensity", cfg[intensity], range[1], range[2], "%.3fx")
                             if changed and settings.finite(value) then actions.change(intensity, math.max(range[1], math.min(range[2], value))) end
                             imgui.end_disabled()
                         elseif cfg["buff_glow_" .. key] then
-                            imgui.indent(INDENT); slider(label .. " intensity", intensity); imgui.unindent(INDENT)
+                            imgui.indent(INDENT); slider(label .. " intensity", intensity, "%.3fx"); imgui.unindent(INDENT)
                         end
                         imgui.end_disabled()
                     end
@@ -1006,7 +1071,7 @@ local function draw_glow(cfg, view, actions, caps, counts, checkbox, slider, tog
             heading("Gathering glow")
             if caps.gather_glow then
                 toggle("Custom gathering glow", "custom_gather_glow", "Dim the highlight on gathering points and on wildlife that uses the same effect. 0 removes it.\nGuide particles stay visible; other wildlife highlights are unchanged.",
-                    function() slider("Gathering glow intensity", "gather_glow_intensity") end)
+                    function() slider("Gathering glow intensity", "gather_glow_intensity", "%.3fx") end)
             else note("Gathering glow is unavailable.") end
             error_message("Gathering glow error", view.gather_glow.error)
         end
@@ -1014,7 +1079,7 @@ local function draw_glow(cfg, view, actions, caps, counts, checkbox, slider, tog
             heading("Fill light")
             if caps.character_fill then
                 toggle("Custom character fill light", "custom_character_fill", "Adjust the soft light the game adds to hunters, Buddies and village NPCs so they stand out from the scenery. Its strength changes with the area and time of day; in some places, such as the Jungle by day, the game already turns it off. 0 removes it.",
-                    function() slider("Fill light intensity", "character_fill_intensity", "%.3f") end)
+                    function() slider("Fill light intensity", "character_fill_intensity", "%.3fx") end)
             else note("Character fill light is unavailable.") end
             error_message("Character fill light error", view.character_fill.error)
         end
@@ -1429,7 +1494,7 @@ local function draw_camera(cfg, view, actions, caps, counts, slider, toggle)
             if caps.camera_distance or caps.lower_camera_curve then heading("Distance") end
             if caps.lower_camera_curve then
                 toggle("Use Lower camera curve","camera_distance_lower_curve",
-                    "Bring the camera closer at the low end of the game's Camera Distance option, on foot, on a Palamute and while Wyvern Riding. On foot, it also sits lower. While you aim a Wiredash, the camera shifts right so your hunter doesn't block the reticle. Custom distance multipliers apply on top.")
+                    "Bring the camera closer at the low end of the game's Camera Distance option, on foot, on a Palamute and while Wyvern Riding. On foot, it also sits lower. While you aim a Wiredash, the camera's pivot moves to the side so your hunter blocks less of the reticle. Custom distance multipliers apply on top.")
                 error_message("Camera curve error",view.camera_curve and view.camera_curve.error)
             end
             if caps.camera_distance then

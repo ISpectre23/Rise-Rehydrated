@@ -23,7 +23,7 @@ except ImportError:
 os.chdir(ROOT)
 runpy.run_path(str(ROOT / "tests/test_managed_calls.py"), run_name="__main__")
 runpy.run_path(str(ROOT / "tests/test_package_mod.py"), run_name="__main__")
-for suite in ("test_managed.lua", "test_settings.lua", "test_persistence.lua", "test_preset_camera.lua", "test_mod.lua", "test_sharpening.lua", "test_scenery_fade.lua", "test_stage_dissolve.lua", "test_hooks.lua", "test_character_fade.lua", "test_character_fill.lua", "test_camera.lua", "test_buff_glow.lua", "test_gather_glow.lua", "test_shadows.lua", "test_shadow_tweaks.lua", "test_shadow_distances.lua", "test_shadow_distance_errors.lua", "test_prebaked.lua", "test_shadow_lifetime.lua", "test_menu.lua", "test_lut.lua", "test_atmosphere.lua", "test_lut_catalog.lua", "test_custom_luts.lua", "test_environment.lua", "test_interval.lua", "test_environment_areas.lua"):
+for suite in ("test_managed.lua", "test_settings.lua", "test_persistence.lua", "test_preset_camera.lua", "test_preset_files.lua", "test_mod.lua", "test_sharpening.lua", "test_scenery_fade.lua", "test_stage_dissolve.lua", "test_hooks.lua", "test_character_fade.lua", "test_character_fill.lua", "test_camera.lua", "test_buff_glow.lua", "test_gather_glow.lua", "test_shadows.lua", "test_shadow_tweaks.lua", "test_shadow_distances.lua", "test_shadow_distance_errors.lua", "test_prebaked.lua", "test_shadow_lifetime.lua", "test_menu.lua", "test_lut.lua", "test_atmosphere.lua", "test_lut_catalog.lua", "test_custom_luts.lua", "test_environment.lua", "test_interval.lua", "test_environment_areas.lua"):
     runtime = LuaRuntime()
     runtime.execute("package.path = 'reframework/autorun/?.lua;' .. package.path")
     runtime.execute("REManagedObject = assert(loadfile('tests/managed_host.lua'))()")

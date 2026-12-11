@@ -39,11 +39,14 @@ local function boot(config, missing)
             elseif path=="RiseRehydrated/presets.json" then host.saved_slots=data
             elseif path=="RiseRehydrated/lut_catalog.json" then host.saved_catalog=data
             elseif path=="RiseRehydrated/areas.json" then host.saved_areas=data
-            else error("Unexpected public data export: "..path) end
+            elseif not path:match("^RiseRehydrated/shared_presets/[^/]+%.json$") then error("Unexpected public data export: "..path) end
             host.data_files[path]=data;host.data_writes=host.data_writes+1
             return true
         end,
     }
+    local previous_fs=fs
+    fs=missing.preset_glob and {glob=missing.preset_glob} or nil
+    host.restore_fs=function() fs=previous_fs end
     re = {}
     for _, name in ipairs({"on_draw_ui","on_config_save","on_script_reset"}) do
         re[name] = function(fn) host.callbacks[name]=fn end
@@ -384,6 +387,115 @@ local function boot(config, missing)
 end
 local function test(name,fn) fn(); count=count+1; print("PASS "..name) end
 
+test("sharing reports success and failures with operation-specific log keys",function()
+    local name="A##B.json"
+    local path="RiseRehydrated/shared_presets/"..name
+    local fixture={slots={[1]={name="Look",settings={}}}}
+    local scan_fails=false
+    fixture.preset_glob=function()
+        if scan_fails then error("scan failure") end
+        return {path}
+    end
+    local host=boot(settings.defaults(),fixture)
+    host.data_files[path]={format="RiseRehydrated.preset",format_version=1,name="Incoming",settings={}}
+    host.draw()
+    host.actions.export_slot(1);host.render();host.draw()
+    assert(host.view.notice=="Exported Look to shared_presets\\Look.json." and host.view.notice_error==false)
+    host.actions.import_file(5,name);host.render();host.draw()
+    assert(host.view.notice=="Imported Incoming into slot 5." and host.view.notice_error==false)
+    assert(host.saved_slots["5"].name=="Incoming" and host.data_reads[path]==2)
+
+    fixture.save_fail=true
+    host.actions.export_slot(1);host.render();host.draw()
+    assert(host.view.notice=="Could not export the preset. Please check the REFramework log." and host.view.notice_error==true)
+    host.actions.import_file(5,name);host.render();host.draw()
+    assert(host.view.notice=="Could not import the preset. Please check the REFramework log." and host.view.notice_error==true)
+    scan_fails=true
+    host.actions.refresh_preset_files();host.render();host.draw()
+    assert(host.view.preset_files.error=="Could not list preset files. Please check the REFramework log.")
+    local logs=table.concat(host.logs,"\n")
+    for _,operation in ipairs({"Export preset","Import preset","List preset files"}) do
+        assert(logs:find("[Rise Rehydrated] "..operation..":",1,true),operation)
+    end
+    scan_fails=false
+    host.actions.refresh_preset_files();host.render();host.draw()
+    assert(host.view.preset_files.error==nil)
+    host.restore_fs()
+
+    local rejected=boot(settings.defaults(),{preset_glob=function() return {} end})
+    rejected.data_files[path]={format="RiseRehydrated.preset",format_version=2,settings={}}
+    rejected.draw();rejected.actions.import_file(5,name);rejected.render();rejected.draw()
+    assert(table.concat(rejected.logs,"\n"):find("[Rise Rehydrated] Import preset: Made with a newer version of Rise Rehydrated.",1,true))
+    assert(rejected.view.notice=="Could not import the preset. Please check the REFramework log." and rejected.view.notice_error==true)
+    rejected.restore_fs()
+end)
+
+test("invalid slot numbers never queue a shared preset import",function()
+    local host=boot(settings.defaults(),{preset_glob=function() return {} end})
+    local file="Look.json"
+    local path="RiseRehydrated/shared_presets/"..file
+    host.data_files[path]={format="RiseRehydrated.preset",format_version=1,name="Incoming",settings={}}
+    host.draw();host.render()
+    for _,index in ipairs({0,6,1.5,"1",false}) do
+        host.actions.import_file(index,file);host.render()
+        assert(host.data_reads[path]==nil and not host.saved_slots,tostring(index))
+    end
+    host.restore_fs()
+end)
+
+
+test("share file operations run in the next frame and replace only the requested slot",function()
+    local prefix="RiseRehydrated/shared_presets/"
+    local slots={}
+    for i=1,5 do slots[tostring(i)]={name="Look "..i,settings=settings.preset_snapshot({ev=i-3})} end
+    local glob_calls,paths=0,{}
+    local host=boot(settings.defaults(),{slots=slots,preset_glob=function()
+        glob_calls=glob_calls+1;return paths
+    end})
+    host.render();host.render()
+    assert(glob_calls==0 and host.data_writes==0)
+    host.draw()
+    assert(glob_calls==0 and host.data_writes==0)
+    host.render()
+    assert(glob_calls==1)
+    host.ui["Export preset"]=true;host.draw()
+    assert(host.data_writes==0)
+    paths={prefix.."Look 1.json"}
+    host.render()
+    local exported=host.data_files[paths[1]]
+    assert(exported and exported.name=="Look 1" and exported.settings.ev==-2 and glob_calls==2)
+    host.ui.Slot=5;host.ui["Overwrite slot 5"]=true;host.draw()
+    assert(host.saved_slots==nil and host.data_reads[paths[1]]==1)
+    host.render()
+    assert(host.saved_slots["5"].name=="Look 1" and host.saved_slots["5"].settings.ev==-2)
+    local function equal(a,b)
+        if type(a)~=type(b) then return false end
+        if type(a)~="table" then return a==b end
+        for k,v in pairs(a) do if not equal(v,b[k]) then return false end end
+        for k in pairs(b) do if a[k]==nil then return false end end
+        return true
+    end
+    for i=1,4 do
+        local key=tostring(i)
+        assert(equal(host.saved_slots[key],slots[key]))
+    end
+    assert(host.data_reads[paths[1]]==2 and glob_calls==2)
+    for _,bad in ipairs({{format="foreign",format_version=1,settings={}},{format=exported.format,format_version=2,settings={}},
+        {format=exported.format,format_version=1,settings=false},"",false}) do
+        host.data_files[paths[1]]=bad
+        host.ui["Overwrite slot 5"]=true;host.draw();host.render()
+        assert(host.data_writes==2 and host.saved_slots["5"].name=="Look 1")
+    end
+    host.data_files[paths[1]]=nil
+    host.ui["Overwrite slot 5"]=true;host.draw();host.render()
+    assert(host.data_writes==2)
+    local reads=host.data_reads[paths[1]]
+    host.draw();host.render();host.render()
+    assert(host.data_writes==2 and host.data_reads[paths[1]]==reads and glob_calls==2)
+    host.restore_fs()
+end)
+
+
 -- Behavior checks -----------------------------------------------------------
 test("color bypass no longer writes ineffective scene input",function()
     local h=boot(); local r=h.make_root()
@@ -684,7 +796,7 @@ test("shadow and glow choices survive preset JSON reload and reach the menu",fun
     check(reloaded.buff_cfg.buff_self_intensity==.35 and not reloaded.buff_cfg.buff_glow_other
         and reloaded.buff_cfg.buff_palico_intensity==.5,"modular buff choices survive JSON reload")
     reloaded.draw()
-    check(reloaded.view.version=="1.3.0-preview.12" and reloaded.config.shadow_resolution==4096
+    check(reloaded.view.version=="1.3.0-preview.14" and reloaded.config.shadow_resolution==4096
         and reloaded.view.buff_glow.buddy_updates==9 and reloaded.view.gather_glow.updates==11,"complete menu state")
     check(reloaded.config.shadow_variance==.0001 and reloaded.view.caps.shadow_variance,"variance available")
     check(reloaded.detail_active and reloaded.config.shadow_distance_near==4
