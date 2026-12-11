@@ -247,7 +247,7 @@ return function(cfg,status,fail,catalog)
     local function release_resources()
         if stopped and next(records)==nil and next(pending)==nil and next(busy)==nil then
             for name,pair in pairs(resources) do
-                pair.holder:release();pair.resource:release();resources[name]=nil
+                pair.holder=nil;resources[name]=nil;pair.resource:release()
             end
             prepared_stamp=nil;preparing=nil;resolved={};unavailable={};requested={};requested_global=nil;info.fallbacks={}
         end
@@ -261,21 +261,21 @@ return function(cfg,status,fail,catalog)
     local function prepare_resource(wanted)
         local cached=resources[wanted]
         if cached then return cached end
-        local new_resource,new_holder,pinned_resource,pinned_holder
+        local new_resource,new_holder,pinned_resource
         local ok,err=pcall(function()
             new_resource=sdk.create_resource("via.render.TextureResource",wanted)
             if not new_resource then error("Could not load the replacement LUT texture") end
             new_resource:add_ref();pinned_resource=true
             new_holder=new_resource:create_holder("via.render.TextureResourceHolder")
             if not new_holder then error("Could not create the replacement LUT holder") end
-            new_holder:add_ref();pinned_holder=true
+            new_holder:add_ref()
             local id=resource_id(new_holder)
             if id==0 or id~=new_resource:get_address() then
                 error("Replacement LUT holder does not contain the created resource")
             end
         end)
         if not ok then
-            if pinned_holder then pcall(function() new_holder:release() end) end
+            new_holder=nil
             if pinned_resource then pcall(function() new_resource:release() end) end
             return nil,err
         end

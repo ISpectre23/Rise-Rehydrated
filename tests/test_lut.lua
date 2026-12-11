@@ -24,7 +24,7 @@ local function boot(options)
     local function managed(object,type_name)
         next_address=next_address+16;object.address=next_address;object.refs=0
         function object:add_ref() self.refs=self.refs+1;return self end
-        function object:release() self.refs=self.refs-1;check(self.refs>=0,"unbalanced reference") end
+        function object:release() h.holder_release_calls=(h.holder_release_calls or 0)+1;error("Managed holder must not be released explicitly") end
         function object:get_address() return self.address end
         function object:get_type_definition()
             if (self.type_name or type_name)=="via.render.TextureResourceHolder" then
@@ -137,14 +137,20 @@ local function boot(options)
     end
     local function pair(path,id,holder)
         holder=holder or h.holder(id,path)
-        local resource={refs=0}
-        function resource:add_ref() self.refs=self.refs+1;return self end
-        function resource:release() self.refs=self.refs-1;check(self.refs>=0) end
+        local resource={refs=0,adds=0,releases=0}
+        function resource:add_ref() self.refs=self.refs+1;self.adds=self.adds+1;return self end
+        function resource:release() self.refs=self.refs-1;self.releases=self.releases+1;check(self.refs>=0) end
         function resource:get_address() return id end
         function resource:create_holder(name)
             check(name=="via.render.TextureResourceHolder")
             if options.no_holder or options.no_holder_path==path then return nil end
             if options.bad_holder_path==path then holder.resource_id=id+1 end
+            if options.fresh_holders then
+                local wrapper=h.holder(holder.resource_id,holder.path)
+                h.created=h.created or setmetatable({},{__mode="v"})
+                h.created[path]=wrapper
+                return wrapper
+            end
             return holder
         end
         h.resources[path]=resource;h.candidates[path]=holder
@@ -256,12 +262,33 @@ local function boot(options)
         table.remove(h.stack)
     end
     h.on=function(scene) h.api.tick();h.run(scene) end
-    h.owned_released=function() for _,o in ipairs(h.owned) do check(o.refs==0,"owned object retained") end end
+    h.owned_released=function() check(not h.holder_release_calls,"holder release attempted");for _,o in ipairs(h.owned) do check(o.refs==0,"owned object retained") end end
     return h
 end
 local function test(name,fn) fn();passed=passed+1;print("PASS LUT: "..name) end
 
 -- Behavior checks -----------------------------------------------------------
+test("reset drops fresh LUT holders and balances every native resource pin",function()
+    local h=boot({fresh_holders=true})
+    h.on(h.scene());check(h.created and h.created[h.candidate.path] and h.resource.adds==1)
+    h.api.reset()
+    collectgarbage("collect")
+    check(h.status.lut.rollback_complete and h.created[h.candidate.path]==nil and h.resource.refs==0 and h.resource.adds==h.resource.releases)
+    h.owned_released()
+end)
+
+test("a fresh holder from failed preparation stays collectable without explicit release",function()
+    local path="rise_rehydrated/lut/ColorBoost_010.tex"
+    local h=boot({fresh_holders=true,bad_holder_path=path})
+    h.cfg.lut_color_boost=1;h.on(h.scene())
+    local resource=h.resources[path]
+    collectgarbage("collect")
+    check(resource.adds==1 and resource.releases==1 and resource.refs==0 and h.created[path]==nil)
+    h.api.reset();collectgarbage("collect")
+    check(h.created[h.candidate.path]==nil)
+    h.owned_released()
+end)
+
 test("off creates no resource and does not modify scene inputs",function()
     local h=boot();h.cfg.neutral_luts=false;h.api.tick();h.run(h.scene())
     check(h.loads==0 and h.source_writes==0 and h.status.lut.message=="Off")
@@ -374,7 +401,7 @@ test("color boost reuses each resource and retains vanilla texture rules",functi
     h.cfg.lut_color_boost=0;h.api.tick();check(h.color.cubes[1]==h.candidate and h.loads==4)
     h.cfg.neutral_luts=false;h.api.tick();check(h.color.cubes[1]==h.old[2]);h.owned_released()
     h.api.reset()
-    for path,resource in pairs(h.resources) do check(resource.refs==0 and h.candidates[path].refs==0) end
+    for path,resource in pairs(h.resources) do check(resource.refs==0) end
 end)
 test("missing global boost resource uses Neutral and keeps the requested grade",function()
     local path="rise_rehydrated/lut/ColorBoost_010.tex"
@@ -518,7 +545,7 @@ test("unavailable APIs, wrong holder layout and invalid resource fail without sc
         {candidate_id=501},{no_resource=true},{no_holder=true}}) do
         local h=boot(options);h.api.tick();h.api.tick();h.run(h.scene())
         check(h.source_writes==0 and h.color.cubes[0]==h.old[1])
-        if options.no_holder or options.candidate_id then check(h.resource.refs==0 and h.candidate.refs==0) end
+        if options.no_holder or options.candidate_id then check(h.resource.refs==0) end
     end
 end)
 test("resource errors and native rejection can be retried by toggling explicitly",function()
@@ -581,7 +608,7 @@ test("one scene mixes neutral, vanilla and medium while retaining the global str
     check(h.loads==3 and h.status.lut.slots==2 and #h.failures==0)
     check(h.color.enabled and h.color.blend==.4 and h.color.linear_count==2)
     h.cfg.neutral_luts=false;h.api.tick();check(h.color.cubes[0]==h.old[1])
-    h.api.reset();for path,r in pairs(h.resources) do check(r.refs==0 and h.candidates[path].refs==0) end
+    h.api.reset();for path,r in pairs(h.resources) do check(r.refs==0) end
 end)
 
 test("all three boost grades and explicit neutral have independent verified resources",function()
@@ -596,7 +623,7 @@ test("all three boost grades and explicit neutral have independent verified reso
     h.cfg.lut_rules[h.old[2].path]="neutral";h.api.tick()
     check(h.status.lut.readback.cube1.replacement=="neutral" and h.status.lut.readback.cube1.matched)
     check(h.loads==4 and h.status.lut.slots==3 and #h.failures==0)
-    h.api.reset();for path,r in pairs(h.resources) do check(r.refs==0 and h.candidates[path].refs==0) end
+    h.api.reset();for path,r in pairs(h.resources) do check(r.refs==0) end
 end)
 
 test("Global replacement inherits slot selection and color while explicit grades stay fixed",function()
@@ -667,7 +694,7 @@ test("missing per-path candidates fall back individually without stopping other 
     check(h.color.cubes[0]==h.candidates["rise_rehydrated/lut/ColorBoost_025.tex"] and h.color.cubes[1]==h.candidate)
     check(h.color.cubes[2]==h.candidate and not h.status.lut.error and #h.failures==0)
     check(h.cfg.lut_rules[h.old[2].path]=="boost_strong" and h.status.lut.fallbacks.boost_strong)
-    h.api.reset();for path,r in pairs(h.resources) do check(r.refs==0 and h.candidates[path].refs==0) end
+    h.api.reset();for path,r in pairs(h.resources) do check(r.refs==0) end
 end)
 
 test("mixed candidate field failures restore every previous assignment including a cleared field",function()
@@ -677,7 +704,7 @@ test("mixed candidate field failures restore every previous assignment including
         h.on(scene)
         for i=0,2 do check(scene.fields["_ColorCube"..i]==h.old[i+1] and h.color.cubes[i]==h.old[i+1]) end
         check(h.status.lut.applications==0 and h.status.lut.rollback_complete and #h.failures>0)
-        h.api.reset();for path,r in pairs(h.resources) do check(r.refs==0 and h.candidates[path].refs==0) end
+        h.api.reset();for path,r in pairs(h.resources) do check(r.refs==0) end
     end
 end)
 
@@ -702,7 +729,7 @@ test("nested calls capture their per-target candidates before later rules change
     check(other.cubes[0]==h.candidates["rise_rehydrated/lut/ColorBoost_050.tex"] and #h.failures==0)
     h.api.tick();check(h.color.cubes[0]==other.cubes[0] and h.status.lut.readback.cube0.matched)
     h.api.reset();h.owned_released()
-    for path,r in pairs(h.resources) do check(r.refs==0 and h.candidates[path].refs==0) end
+    for path,r in pairs(h.resources) do check(r.refs==0) end
 end)
 
 test("reset in a mixed application retains every texture until the post hook restores",function()
@@ -715,7 +742,7 @@ test("reset in a mixed application retains every texture until the post hook res
     end)
     for i=0,2 do check(scene.fields["_ColorCube"..i]==h.old[i+1] and h.color.cubes[i]==h.old[i+1]) end
     check(h.color.elements[1].handle==h.old[1] and h.status.lut.rollback_complete)
-    h.owned_released();for path,r in pairs(h.resources) do check(r.refs==0 and h.candidates[path].refs==0) end
+    h.owned_released();for path,r in pairs(h.resources) do check(r.refs==0) end
 end)
 
 test("incomplete mixed restoration retains all candidates until verified retry",function()
@@ -726,7 +753,7 @@ test("incomplete mixed restoration retains all candidates until verified retry",
     check(not h.status.lut.rollback_complete)
     for path,r in pairs(h.resources) do check(r.refs==1 and h.candidates[path].refs==1) end
     h.color.fail_restore=nil;h.api.reset();check(h.status.lut.rollback_complete)
-    h.owned_released();for path,r in pairs(h.resources) do check(r.refs==0 and h.candidates[path].refs==0) end
+    h.owned_released();for path,r in pairs(h.resources) do check(r.refs==0) end
 end)
 test("missing natives files never reach the native loader and use one owned Neutral pair",function()
     local h=boot({no_boost_files=true});local scene=h.scene(nil,{h.element(h.old[1]),h.element(h.old[2])})
@@ -737,7 +764,7 @@ test("missing natives files never reach the native loader and use one owned Neut
     for i,element in ipairs(h.color.elements) do check(element.handle==h.old[i]) end
     check(h.loads==1 and h.file_closes==0 and #h.failures==0 and not h.status.lut.error)
     check(h.cfg.lut_color_boost==3 and h.cfg.lut_rules[h.old[2].path]=="boost_medium")
-    h.api.reset();h.owned_released();check(h.resource.refs==0 and h.candidate.refs==0)
+    h.api.reset();h.owned_released();check(h.resource.refs==0)
     for i=0,2 do check(h.color.cubes[i]==h.old[i+1]) end
 end)
 
@@ -771,7 +798,7 @@ test("fallback file checks are cached and explicit retry picks up a corrected in
     check(h.file_checks[filename]==2 and h.file_closes==1 and h.loads==2)
     check(h.color.cubes[0]==h.candidates["rise_rehydrated/lut/ColorBoost_025.tex"] and next(h.status.lut.fallbacks)==nil)
     check(h.cfg.lut_color_boost==2 and #h.failures==0)
-    h.api.reset();for path,r in pairs(h.resources) do check(r.refs==0 and h.candidates[path].refs==0) end
+    h.api.reset();for path,r in pairs(h.resources) do check(r.refs==0) end
 end)
 
 test("unreadable or invalid supplied files use Neutral and always close opened files",function()
@@ -789,7 +816,7 @@ test("failed boost resource or holder validation cleans up before using Neutral"
         local h=boot(options);h.cfg.lut_color_boost=1;h.on(h.scene())
         check(h.color.cubes[0]==h.candidate and #h.failures==0 and h.status.lut.fallbacks.boost_subtle)
         local failed=h.resources[path]
-        if failed then check(failed.refs==0 and h.candidates[path].refs==0,"failed candidate leaked a reference") end
+        if failed then check(failed.refs==0,"failed candidate leaked a reference") end
         h.api.reset();check(h.resource.refs==0)
     end
 end)
@@ -808,7 +835,7 @@ test("fallback references survive reset during an application until verified res
     h.api.tick()
     h.run(scene,function() h.api.reset();check(h.resource.refs==1 and h.candidate.refs==1) end)
     for i=0,2 do check(h.color.cubes[i]==h.old[i+1]) end
-    check(h.resource.refs==0 and h.candidate.refs==0 and h.status.lut.rollback_complete)
+    check(h.resource.refs==0 and h.status.lut.rollback_complete)
     h.owned_released()
 end)
 
@@ -817,7 +844,7 @@ test("fallback restoration failure retains Neutral until a successful retry",fun
     h.color.fail_restore=1;h.api.reset()
     check(not h.status.lut.rollback_complete and h.resource.refs==1 and h.candidate.refs==1)
     h.color.fail_restore=nil;h.api.reset()
-    check(h.status.lut.rollback_complete and h.resource.refs==0 and h.candidate.refs==0)
+    check(h.status.lut.rollback_complete and h.resource.refs==0)
 end)
 test("Neutral and every Color boost apply and restore in HDR or unknown display mode",function()
     local paths={"systems/rendering/ColorCubeLinear.tex","rise_rehydrated/lut/ColorBoost_010.tex",
@@ -834,7 +861,7 @@ test("Neutral and every Color boost apply and restore in HDR or unknown display 
         h.api.reset();h.owned_released()
         for i=0,2 do check(h.color.cubes[i]==h.old[i+1]) end
         check(h.color.elements[1].handle==h.old[1] and h.status.lut.rollback_complete)
-        for path,r in pairs(h.resources) do check(r.refs==0 and h.candidates[path].refs==0) end
+        for path,r in pairs(h.resources) do check(r.refs==0) end
     end end
 end)
 
@@ -876,7 +903,7 @@ test("HDR unavailable Color boost falls back to Neutral while preserving request
     check(h.status.lut.fallbacks.boost_strong and h.status.lut.fallbacks.boost_medium and h.loads==1)
     for _=1,30 do h.run(scene);h.api.tick() end
     for _,calls in pairs(h.file_checks) do check(calls==1,"missing files must not be checked in each frame") end
-    h.api.reset();check(h.resource.refs==0 and h.candidate.refs==0 and #h.failures==0)
+    h.api.reset();check(h.resource.refs==0 and #h.failures==0)
 end)
 
 test("disabled HDR replacement restores once and skips subsequent native queries",function()
@@ -906,7 +933,7 @@ test("custom replacements apply, preserve vanilla scene inputs and restore in SD
             h.api.reset();h.owned_released()
             for i=0,2 do check(h.color.cubes[i]==h.old[i+1]) end
             check(h.color.elements[1].handle==h.old[1] and h.status.lut.rollback_complete)
-            for name,resource in pairs(h.resources) do check(resource.refs==0 and h.candidates[name].refs==0) end
+            for name,resource in pairs(h.resources) do check(resource.refs==0) end
         end
     end
 end)
@@ -944,7 +971,7 @@ test("removed custom LUTs resolve to Neutral on refresh while preserving request
     check(h.status.lut.fallbacks["custom:warm.tex"] and candidate.refs==1 and owned.refs==1)
     h.custom_files={"STM/rise_rehydrated/custom_lut/Warm.tex.28"};h.api.refresh_custom();h.api.tick()
     check(h.color.cubes[0]==candidate and next(h.status.lut.fallbacks)==nil)
-    h.api.reset();check(candidate.refs==0 and owned.refs==0 and #h.failures==0)
+    h.api.reset();check(owned.refs==0 and #h.failures==0)
 end)
 
 test("missing or malformed custom files never reach native resource creation",function()
@@ -955,7 +982,7 @@ test("missing or malformed custom files never reach native resource creation",fu
         local h=boot(options);h.cfg.lut_custom="custom:warm.tex";h.on(h.scene())
         check(h.color.cubes[0]==h.candidate and h.loads==1 and h.cfg.lut_custom=="custom:warm.tex")
         check(h.status.lut.fallbacks["custom:warm.tex"] and not h.resources["rise_rehydrated/custom_lut/warm.tex"])
-        h.api.reset();check(h.candidate.refs==0 and #h.failures==0)
+        h.api.reset();check(h.resource.refs==0 and #h.failures==0)
     end
 end)
 
@@ -994,8 +1021,8 @@ test("custom native resource and holder failures retain Neutral and release part
     for _,failure in ipairs({"missing_resource_path","no_holder_path","bad_holder_path","resource_error_path"}) do
         local h=boot({[failure]=path});h.cfg.lut_custom="custom:warm.tex";h.on(h.scene())
         check(h.color.cubes[0]==h.candidate and h.status.lut.fallbacks["custom:warm.tex"])
-        if h.resources[path] then check(h.resources[path].refs==0 and h.candidates[path].refs==0) end
-        h.api.reset();check(h.candidate.refs==0 and #h.failures==0)
+        if h.resources[path] then check(h.resources[path].refs==0) end
+        h.api.reset();check(h.resource.refs==0 and #h.failures==0)
     end
 end)
 
@@ -1003,7 +1030,7 @@ test("reset during custom scene application keeps references until verified rest
     local h=boot();h.cfg.lut_custom="custom:warm.tex";local scene=h.scene();h.on(scene)
     local candidate=h.color.cubes[0]
     h.run(scene,function() h.api.reset();check(candidate.refs==1) end)
-    check(h.status.lut.rollback_complete and candidate.refs==0 and #h.failures==0)
+    check(h.status.lut.rollback_complete and #h.failures==0)
     for i=0,2 do check(h.color.cubes[i]==h.old[i+1]) end
     h.owned_released()
 end)
@@ -1011,7 +1038,7 @@ end)
 test("failed custom restoration retains ownership until a successful retry",function()
     local h=boot();h.cfg.lut_custom="custom:warm.tex";h.on(h.scene());local candidate=h.color.cubes[0]
     h.color.fail_restore=1;h.api.reset();check(not h.status.lut.rollback_complete and candidate.refs==1)
-    h.color.fail_restore=nil;h.api.reset();check(h.status.lut.rollback_complete and candidate.refs==0)
+    h.color.fail_restore=nil;h.api.reset();check(h.status.lut.rollback_complete)
 end)
 
 test("stable LUT diagnostics reuse paths while native identity verification stays active",function()
@@ -1523,7 +1550,7 @@ for slot=0,2 do
         check(h.status.lut.rollback_complete==true and restored and restored.matched)
         check(h.color.cubes[slot]==h.old[slot+1] and scene.fields["_ColorCube"..slot]==h.old[slot+1])
         for i=0,2 do if i~=slot then check(h.status.lut.restoration["cube"..i]==nil) end end
-        check(h.resource.refs==0 and h.candidate.refs==0 and #h.failures==0);h.owned_released()
+        check(h.resource.refs==0 and #h.failures==0);h.owned_released()
     end)
     test("sparse ColorCube "..slot.." rejected restoration retains ownership until retry",function()
         local h=boot();retain_vanilla(h);h.cfg.lut_slots["cube"..slot]=true
@@ -1536,7 +1563,7 @@ for slot=0,2 do
         h.api.reset();check(h.status.lut.rollback_complete==false and h.resource.refs==1)
         h.color.fail_restore=nil;h.api.reset()
         check(h.status.lut.rollback_complete==true and h.status.lut.restoration["cube"..slot].matched)
-        check(h.color.cubes[slot]==h.old[slot+1] and h.resource.refs==0 and h.candidate.refs==0)
+        check(h.color.cubes[slot]==h.old[slot+1] and h.resource.refs==0)
         h.owned_released()
     end)
 end

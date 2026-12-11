@@ -79,6 +79,8 @@ These rules apply to every module that writes to the game. The tests enforce mos
 
 ### Managed objects
 
+Pin holders and other owned REManagedObject values with `add_ref()`, and never call `release()` on them. Drop the Lua reference when finished. REFramework releases it through the wrapper finalizer in older builds and through its reference scan or state shutdown in newer builds. Match each `REResource:add_ref()` with `release()`, including on failure.
+
 Calling `get_field`, `set_field` and similar functions as methods on each object makes REFramework look them up every time, which allocates. Use the versions cached in `managed.lua` and pass the object as the first argument. If a REFramework build doesn't expose one of them, `managed.lua` falls back to the per-object call for that function. They're for managed objects only: `ValueType` copies, like the buff glow colors, and native `REResource` handles keep their own APIs. `managed.lua` never caches scene objects, field values or resource pointers.
 
 To match an exact scene type, compare the object's type definition with the stored one. Use `is_a` only where derived types are allowed.
@@ -145,7 +147,7 @@ All four components use this formula, End included, so End can go above one. Dis
 - Removal only runs while the game's Dynamic Shadows option is on. `shadows.lua` reads it every 60 frames; while it's off or can't be read, removal is suspended, owned resources are restored and the menu shows a warning.
 - Removal uses the main-light list from Shadow tweaks, once per second, and never runs a scene search of its own. Turning the option on or off, and pausing for cutscenes, request a fresh list before any write. Only a fresh, complete list can authorize a write.
 - Each record remembers the scene, the light, its list entry and the list. If any of them is missing or replaced, the record is dropped without writing its resource to the new light.
-- The holder created by the game's getter is pinned before its resource is detached. Other borrowed objects stay alive through normal Lua references.
+- Pin the getter's holder before detaching its resource. Drop it after restoration or retirement. A sync that drops any holder whose resource is no longer bound to its light runs one full collection at the end. Restoring the resource to the light leaves collection on its normal schedule.
 - Restoration only puts the resource back while the light's slot is still empty, as the mod left it, and reads it back. If the game assigned another resource, that one stays. A failed write keeps ownership and retries on the next scan.
 - On script reset, restoration runs from a fresh scan. If it fails, the old script state is gone before it can retry, so retry before resetting or restart the game.
 - A light that appears between scans can keep its prebaked shadow until the next successful scan. Loading pauses and failed reads can stretch that.

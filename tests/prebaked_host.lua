@@ -2,7 +2,7 @@ local settings=require("RiseRehydrated/settings")
 return function(missing)
     missing=missing or {}
     local h={cfg=settings.defaults(),status={shadows={dynamic_shadows=true}},now=0,scans=0,
-        counts=0,items=0,scene_reads=0,gets=0,sets=0,pins=0,releases=0,numeric_reads=0,numeric_writes=0,errors={}}
+        counts=0,items=0,scene_reads=0,gets=0,sets=0,pins=0,holder_release_calls=0,pinned=setmetatable({},{__mode="v"}),numeric_reads=0,numeric_writes=0,errors={}}
     local types,sequence={},0
     local function object(name,id)
         sequence=sequence+1
@@ -56,10 +56,10 @@ return function(missing)
     function h.holder(id)
         local v=object("via.render.SparseShadowTreeHolder");v.resource=id;v.refs=0
         function v:read_qword(offset)assert(offset==16);return self.resource end
-        function v:add_ref()if h.fail_pin then error("pin unavailable")end;self.refs=self.refs+1;h.pins=h.pins+1 end
+        function v:add_ref()if h.fail_pin then error("pin unavailable")end;self.refs=self.refs+1;h.pins=h.pins+1;h.pinned[h.pins]=self end
         function v:release()
-            if h.fail_release then error("release unavailable")end
-            assert(self.refs==1);self.refs=self.refs-1;h.releases=h.releases+1
+            h.holder_release_calls=h.holder_release_calls+1
+            error("Managed holder must not be released explicitly")
         end
         return v
     end
