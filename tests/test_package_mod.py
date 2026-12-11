@@ -109,8 +109,10 @@ def check_archive_contents(source=SOURCE):
     entrypoint = autorun / "RiseRehydrated.lua"
     luts = Path("natives/STM/rise_rehydrated")
     fonts = Path("reframework/fonts/RiseRehydrated")
+    license_entry = autorun / "RiseRehydrated/LICENSE.txt"
+    license_bytes = (ROOT / "LICENSE").read_bytes()
     expected = {
-        Path("modinfo.ini"), Path("LICENSE"), Path("thumbnail.png"), entrypoint,
+        Path("modinfo.ini"), license_entry, Path("thumbnail.png"), entrypoint,
         fonts / "RiseRehydratedTitle.ttf", fonts / "OFL.txt", luts / "custom_lut/README.txt",
         *(luts / f"lut/ColorBoost_{size}.tex.28" for size in ("010", "025", "050")),
         *(path.relative_to(ROOT) for path in (ROOT / autorun / "RiseRehydrated").glob("*.lua")),
@@ -123,10 +125,11 @@ def check_archive_contents(source=SOURCE):
         tool = root / "tools/package_mod.py"
         tool.parent.mkdir()
         tool.write_text(source, encoding="utf-8")
-        for name in expected | excluded:
+        for name in (expected - {license_entry}) | excluded:
             path = root / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(b"return {}" if name.suffix == ".lua" else b"fixture")
+        (root / "LICENSE").write_bytes(license_bytes)
         packager = runpy.run_path(str(tool))
         package = packager["main"]
         header = packager["LUA_HEADER"]
@@ -161,7 +164,9 @@ def check_archive_contents(source=SOURCE):
                     "Unexpected ZIP entries or missing required files", names)
                 for name in expected:
                     payload = archive.read(name.as_posix())
-                    if name.suffix == ".lua" and not preview:
+                    if name == license_entry:
+                        assert payload == license_bytes, "Packaged license must match the repository LICENSE byte for byte"
+                    elif name.suffix == ".lua" and not preview:
                         assert payload.startswith(header)
                     elif name == Path("modinfo.ini") and preview:
                         assert payload == metadata.replace(b"Name=Rise Rehydrated", b"Name=Rise Rehydrated - Preview").replace(

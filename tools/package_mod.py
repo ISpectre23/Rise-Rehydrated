@@ -14,6 +14,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 AUTORUN = Path("reframework/autorun")
+LICENSE_ENTRY = AUTORUN / "RiseRehydrated/LICENSE.txt"
 LUA_HEADER = b"\x1bLua\x54\x00\x19\x93\r\n\x1a\n\x04\x08\x08" + struct.pack("<qd", 0x5678, 370.5)
 PATH_MARKERS = re.compile(r"(?<![a-z])[a-z]:/|/users/|/home/")
 
@@ -96,7 +97,8 @@ def build_archive(root, names, target, preview_metadata, executable):
             if preview_metadata is not None and name == Path("modinfo.ini"):
                 staged.write_bytes(preview_metadata.encode("utf-8"))
             else:
-                shutil.copy2(root / name, staged)
+                source = root / ("LICENSE" if name == LICENSE_ENTRY else name)
+                shutil.copy2(source, staged)
         if executable:
             compile_scripts(stage, names, executable)
 
@@ -136,7 +138,7 @@ def main():
     assert metadata.get("Screenshot") == "thumbnail.png"
 
     # Files shared by release and preview packages.
-    files = [modinfo, root / "LICENSE", root / "thumbnail.png", entrypoint, root / "reframework/autorun/RiseRehydrated/image.lua", root / "reframework/autorun/RiseRehydrated/scene_protection.lua",
+    files = [modinfo, root / LICENSE_ENTRY, root / "thumbnail.png", entrypoint, root / "reframework/autorun/RiseRehydrated/image.lua", root / "reframework/autorun/RiseRehydrated/scene_protection.lua",
              root / "reframework/autorun/RiseRehydrated/sharpening.lua",
              root / "reframework/autorun/RiseRehydrated/camera.lua",
              root / "reframework/autorun/RiseRehydrated/scenery_fade.lua",

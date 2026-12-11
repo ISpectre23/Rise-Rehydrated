@@ -796,7 +796,7 @@ test("shadow and glow choices survive preset JSON reload and reach the menu",fun
     check(reloaded.buff_cfg.buff_self_intensity==.35 and not reloaded.buff_cfg.buff_glow_other
         and reloaded.buff_cfg.buff_palico_intensity==.5,"modular buff choices survive JSON reload")
     reloaded.draw()
-    check(reloaded.view.version=="1.3.0-preview.15" and reloaded.config.shadow_resolution==4096
+    check(reloaded.view.version=="1.3.0-preview.16" and reloaded.config.shadow_resolution==4096
         and reloaded.view.buff_glow.buddy_updates==9 and reloaded.view.gather_glow.updates==11,"complete menu state")
     check(reloaded.config.shadow_variance==.0001 and reloaded.view.caps.shadow_variance,"variance available")
     check(reloaded.detail_active and reloaded.config.shadow_distance_near==4

@@ -244,7 +244,7 @@ python tools/package_mod.py --preview
 
 The version must contain `-preview.`. The ZIP goes to `dist/previews/<base version>/`, and only the copy of `modinfo.ini` inside it gets the preview name and version. The one in the repository stays as it is.
 
-Both builds contain exactly the same files: the Lua script and its modules, the included LUTs, the custom LUT folder's README, the title font and its license, `modinfo.ini`, `thumbnail.png` and `LICENSE`. Documentation (`README.md`, `CHANGELOG.md` and `docs/`), tests, tools, `archive/` and your own custom LUTs never go in.
+Both builds contain exactly the same files: the Lua script and its modules, the included LUTs, the custom LUT folder's README, the title font and its license, `modinfo.ini`, `thumbnail.png` and the license, as `reframework/autorun/RiseRehydrated/LICENSE.txt`. Documentation (`README.md`, `CHANGELOG.md` and `docs/`), tests, tools, `archive/` and your own custom LUTs never go in.
 
 Before anything reaches `dist/`, the packager checks that every Lua module is on its list, that no compiled file contains a local path, that every compiled file loads, and that every file in the ZIP matches the staged copy. If a check fails, nothing is written and existing ZIPs stay untouched. A successful build replaces a ZIP with the same name, so don't rebuild a version that's already published or approved.
 

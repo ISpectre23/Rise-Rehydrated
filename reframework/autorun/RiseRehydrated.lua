@@ -1,6 +1,6 @@
 -- Settings and persistence --------------------------------------------------
 local NAME = "Rise Rehydrated"
-local VERSION = "1.3.0-preview.15"
+local VERSION = "1.3.0-preview.16"
 local CONFIG = "RiseRehydrated/settings.json"
 local SETTINGS_SAVE_ERROR = "Settings could not be saved. Please check the REFramework log."
 local settings = require("RiseRehydrated/settings")
