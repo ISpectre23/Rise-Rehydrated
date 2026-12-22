@@ -1,5 +1,5 @@
 <p align="center">
-  <img alt="Rise Rehydrated" src="docs/images/logos/monhun/rise-rehydrated-monhun-full.svg" width="890">
+  <img alt="Rise Rehydrated" src="docs/images/logos/monhun/rise-rehydrated-monhun-animated.svg" width="890">
 </p>
 
 <p align="center"><i>Make the view your own.</i></p>
@@ -72,15 +72,17 @@ python tests/run_tests.py
 python tools/package_mod.py
 ```
 
-The packager compiles the Lua files with a Lua 5.4 `luac`; [DEVELOPMENT.md](docs/DEVELOPMENT.md) explains how to set it up and how to build previews. Builds go to `dist/`. Local research, original dumps and reference downloads live in `archive/`. Both folders stay out of Git.
+[DEVELOPMENT.md](docs/DEVELOPMENT.md) explains what goes into the ZIP and how to build previews. Builds go to `dist/`. Local research, original dumps and reference downloads live in `archive/`. Both folders stay out of Git.
 
 ## How it's made
 
-Rise Rehydrated is developed with the assistance of AI coding tools (Claude and Codex) under my direct supervision.
+Rise Rehydrated is developed with the assistance of AI coding tools (Claude and Codex) as part of my workflow.
 
-I direct research into the game's rendering systems, design the features, and guide how they're implemented. I personally review the code, test changes in-game, and decide what makes it into each release. The presets are hand-tuned by me, scene by scene. AI assists with research and coding, but the creative vision, technical direction, quality standards, and final decisions remain mine.
+I design the features, direct research into the game's rendering systems, and decide how things should work. AI helps along the way, from research to coding and debugging, and we check each other's work. I personally review the code and test every change extensively in-game. What makes it into each release is my call.
 
-A considerable amount of work has gone into understanding how the game works under the hood, troubleshooting issues, and refining the implementation through extensive in-game testing.
+Every preset is hand-tuned by me, scene by scene. The creative vision, technical direction, UI design, and quality standards remain mine.
+
+Most of the work goes into the parts nobody sees: understanding how the game works under the hood, refining implementations, tracking down bugs, and squeezing out unnecessary overhead so everything runs smoothly and reliably.
 
 ## Credits
 
@@ -88,4 +90,4 @@ Built with [REFramework](https://github.com/praydog/REFramework) and its [offici
 
 ## License
 
-Rise Rehydrated is source-available under the [MIT License with the Commons Clause](LICENSE). You can use, modify and share it for free, but you can't sell it, or a product or service whose value comes substantially from it. The title font keeps its own license. The Rise Rehydrated name and logos aren't covered: you can use them to talk about the mod or link to it, and that's it.
+Rise Rehydrated is released under the [MIT License](LICENSE). The title font keeps its own license. The Rise Rehydrated name and logos aren't covered: you can use them to talk about the mod or link to it, and that's it.

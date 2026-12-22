@@ -6,7 +6,7 @@
 reframework/     Lua script, modules and title font
 natives/         Included LUTs and the custom LUT folder instructions
 tests/           Lua behavior suites and generated TEX fixtures
-tools/           Packager and optional API-contract checker
+tools/           Packager, optional API-contract checker and comparison viewer
 docs/            User guide, development notes, manual checks and logos
 modinfo.ini      Fluffy Mod Manager metadata
 thumbnail.png    Image referenced by modinfo.ini
@@ -68,7 +68,7 @@ When scripts are reset, pending settings are written first, then image writes st
 
 These rules apply to every module that writes to the game. The tests enforce most of them, and REFramework's [best practices](https://refdocs.praydog.com/api/general/best-practices.html) explain why they matter.
 
-- **Own only what you change.** Record the original value before the first write and restore only values the mod wrote. If the game, or another mod, writes a newer value in the meantime, that value wins and stays.
+- **Own only what you change.** Record the original value before the first write and restore only values the mod wrote. If the game, or another mod, writes a newer value in the meantime, that value wins and stays. That includes a value equal to the mod's: when the mod sees the game apply it, it becomes the original to restore, even though nothing needs editing. Bloom and fog do this by comparing each component with the scene's own input. Otherwise turning off a Disable option would turn back on what the game itself had turned off. A readback alone can't tell an equal game value from the mod's, which is one more reason to catch the game's writes at the source.
 - **Check by reading back where the game can reject a value.** LUTs, shadow settings, Shadow tweaks, prebaked shadows, bloom and fog, and the camera curves read the value back after every write and restoration, and it only counts once it returns what was written. The other modules restore only while the game value still equals what the mod wrote.
 - **Retry failed restorations.** Restorations made in hooks stay queued and retry in order, with a limit per frame (64 fields per rendering callback for scenery fade), even while the feature is off. Other modules keep their records and retry on their next update; prebaked shadows retry on the next light scan, and situational fades on the next option change or script reset.
 - **Off means idle.** A feature that's off, with nothing left to restore, does no work: no SDK reads and no argument conversion. While it's on, read the game's values on every update, because the game can change them at any time, and only write when a value differs from the target.
@@ -220,6 +220,7 @@ What the tests cover:
 - The Lua suites cover settings, presets, saved data and imports, native calls, restoration and retries, partial failures, nested hooks, the menu, custom LUT validation, the LUT catalog, glows, the fill light, fades, shadows and shadow distances, the camera and Environment Profiles.
 - `test_managed_calls.py` checks managed-object call sites, as described above. The LUT suite also rejects derived scene types before reading any field.
 - `test_package_mod.py` checks the packager.
+- `test_comparison_viewer.py` checks that the comparison viewer's builder embeds the catalog safely and rejects missing files and fields.
 - The two TEX files in `tests/fixtures/` are explained in that folder's README.
 
 The tests run against a simulated host. They don't measure frame rate, don't prove what the game's renderer does and don't replace the [manual checks](testing/README.md).
@@ -232,11 +233,9 @@ The packager builds one ZIP per release, and that same ZIP goes to Nexus Mods an
 python tools/package_mod.py
 ```
 
-It reads the version from `RiseRehydrated.lua`, which must match the one in `modinfo.ini`, and writes `dist/RiseRehydrated-v<version>.zip`. The Lua files are compiled to Lua 5.4 bytecode and keep their names, relative source paths and line numbers, so errors in the REFramework log still point to the right file and line.
+It reads the version from `RiseRehydrated.lua`, which must match the one in `modinfo.ini`, and writes `dist/RiseRehydrated-v<version>.zip`. The Lua files ship as source, exactly as they are in the repository.
 
-Compiling needs a Lua 5.4 `luac` with 4-byte instructions, 64-bit integers and double-precision floats; REFramework's Rise build uses Lua 5.4.3. Pass it with `--luac`, set `LUAC`, put it in `.local/lua54/` or on PATH.
-
-Previews ship the Lua source instead:
+To build a preview:
 
 ```powershell
 python tools/package_mod.py --preview
@@ -246,7 +245,7 @@ The version must contain `-preview.`. The ZIP goes to `dist/previews/<base versi
 
 Both builds contain exactly the same files: the Lua script and its modules, the included LUTs, the custom LUT folder's README, the title font and its license, `modinfo.ini`, `thumbnail.png` and the license, as `reframework/autorun/RiseRehydrated/LICENSE.txt`. Documentation (`README.md`, `CHANGELOG.md` and `docs/`), tests, tools, `archive/` and your own custom LUTs never go in.
 
-Before anything reaches `dist/`, the packager checks that every Lua module is on its list, that no compiled file contains a local path, that every compiled file loads, and that every file in the ZIP matches the staged copy. If a check fails, nothing is written and existing ZIPs stay untouched. A successful build replaces a ZIP with the same name, so don't rebuild a version that's already published or approved.
+Before anything reaches `dist/`, the packager checks that every Lua module is on its list and that every file in the ZIP matches the staged copy. If a check fails, nothing is written and existing ZIPs stay untouched. A successful build replaces a ZIP with the same name, so don't rebuild a version that's already published or approved.
 
 ## Optional dump verification
 
