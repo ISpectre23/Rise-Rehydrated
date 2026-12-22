@@ -90,4 +90,4 @@ Built with [REFramework](https://github.com/praydog/REFramework) and its [offici
 
 ## License
 
-Rise Rehydrated is released under the [MIT License](LICENSE). The title font keeps its own license. The Rise Rehydrated name and logos aren't covered: you can use them to talk about the mod or link to it, and that's it.
+Rise Rehydrated is released under the [MIT License](LICENSE). You can use, modify and share it freely, as long as you include the license. The title font keeps its own license. The Rise Rehydrated name and logos aren't covered: you can use them to talk about the mod or link to it, and that's it.

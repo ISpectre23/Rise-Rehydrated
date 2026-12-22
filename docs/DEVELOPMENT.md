@@ -7,7 +7,7 @@ reframework/     Lua script, modules and title font
 natives/         Included LUTs and the custom LUT folder instructions
 tests/           Lua behavior suites and generated TEX fixtures
 tools/           Packager, optional API-contract checker and comparison viewer
-docs/            User guide, development notes, manual checks and logos
+docs/            User guide, development notes, menu design, manual checks and logos
 modinfo.ini      Fluffy Mod Manager metadata
 thumbnail.png    Image referenced by modinfo.ini
 dist/            Generated packages, ignored by Git
@@ -192,6 +192,8 @@ Camera settings only save to the current settings. No preset, built-in or custom
 See REFramework's [JSON API](https://refdocs.praydog.com/api/json.html) and [file access rules](https://refdocs.praydog.com/api/fs.html).
 
 ## Menu
+
+The rules for its layout, labels, tooltips and colors are in [Menu design](MENU_DESIGN.md).
 
 - A category's drawing code only runs while it's expanded. Its header, and a warning that must stay visible while it's folded, like the Dynamic Shadows one, are drawn either way. This is only about the menu: the features in that category keep running whether it's open or not.
 - The menu reuses its theme colors and control functions instead of rebuilding them every frame.
